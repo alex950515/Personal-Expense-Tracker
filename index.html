@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>個人與情侶共同記帳系統</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon.png" />
@@ -19,6 +19,9 @@
       darkMode: 'class',
       theme: {
         extend: {
+          boxShadow: { '2xs': '0 1px 0 0 rgb(0 0 0 / 0.05)', 'xs': '0 1px 2px 0 rgb(0 0 0 / 0.06)' },
+          backdropBlur: { xs: '2px' },
+          spacing: { 13: '3.25rem', 68: '17rem' },
           colors: {
             latte: {
               50: '#FAF8F5',
@@ -63,6 +66,33 @@
     .dark select {
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23D4C5B4' stroke-width='2.3'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
     }
+    /* ===== 行動版體驗優化 ===== */
+    html { -webkit-text-size-adjust: 100%; }
+    * { -webkit-tap-highlight-color: transparent; }
+    button, select, input, label { touch-action: manipulation; }
+    button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    body { overscroll-behavior-y: none; }
+    @supports (min-height: 100dvh) { body .min-h-screen { min-height: 100dvh; } }
+    /* iOS 輸入框字體 < 16px 會自動放大頁面，行動版統一 16px */
+    @media (max-width: 767px) {
+      input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { font-size: 16px !important; }
+      .sheet-pad { padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important; }
+    }
+    @keyframes tabFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    @keyframes sheetUp { from { transform: translateY(48px); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+    @keyframes blink { 0%,92%,100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+    @keyframes twinkle { 0%,100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } }
+    .mascot-float { animation: floaty 3.2s ease-in-out infinite; }
+    .mascot-eye { transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
+    .twinkle { transform-box: fill-box; transform-origin: center; animation: twinkle 2.4s ease-in-out infinite; }
+    body { background-image: radial-gradient(circle at 12% 0%, rgba(201,162,126,.16), transparent 42%), radial-gradient(circle at 100% 38%, rgba(201,162,126,.10), transparent 38%); background-attachment: fixed; }
+    .dark body { background-image: none; }
+    .tab-enter { animation: tabFade .22s ease-out; }
+    .sheet-enter { animation: sheetUp .26s cubic-bezier(.2,.8,.2,1); }
+    .fade-enter { animation: fadeIn .18s ease-out; }
+    @media (prefers-reduced-motion: reduce) { .tab-enter, .sheet-enter, .fade-enter, .mascot-float, .mascot-eye, .twinkle { animation: none; } }
   </style>
 </head>
 <body class="bg-latte-50 text-latte-900 dark:bg-neutral-900 dark:text-latte-100 transition-colors">
@@ -185,6 +215,87 @@
     ];
 
     const DEFAULT_PAYMENT_METHODS = ['現金', '信用卡', '銀行轉帳'];
+    // 原創吉祥物「汪汪」：垂耳小狗，抱著一枚金幣
+    function Mascot({ mood = 'happy', className = 'w-24 h-24', float = true }) {
+      const ink = '#5a4130';
+      const eyes = mood === 'sleepy'
+        ? (<g stroke={ink} strokeWidth="3" strokeLinecap="round" fill="none"><path d="M32 55q5 4 10 0" /><path d="M58 55q5 4 10 0" /></g>)
+        : mood === 'wow'
+        ? (<g fill={ink}><ellipse className="mascot-eye" cx="37" cy="54" rx="4.2" ry="5.4" /><ellipse className="mascot-eye" cx="63" cy="54" rx="4.2" ry="5.4" /><circle cx="38.4" cy="52" r="1.5" fill="#fff" /><circle cx="64.4" cy="52" r="1.5" fill="#fff" /></g>)
+        : (<g fill={ink}><ellipse className="mascot-eye" cx="37" cy="55" rx="3.8" ry="4.8" /><ellipse className="mascot-eye" cx="63" cy="55" rx="3.8" ry="4.8" /><circle cx="38.3" cy="53.2" r="1.4" fill="#fff" /><circle cx="64.3" cy="53.2" r="1.4" fill="#fff" /><circle cx="36" cy="57" r=".8" fill="#fff" /><circle cx="62" cy="57" r=".8" fill="#fff" /></g>);
+      return (
+        <svg viewBox="0 0 100 100" className={`${className} ${float ? 'mascot-float' : ''}`} role="img" aria-label="吉祥物汪汪">
+          <ellipse cx="50" cy="95" rx="30" ry="4" fill="#000" opacity=".08" />
+          <path d="M23 34c-10 1-15 16-11 29 3 9 13 8 15-1l1-26z" fill="#c98d5a" stroke="#8a6a4f" strokeWidth="2.6" strokeLinejoin="round" />
+          <path d="M77 34c10 1 15 16 11 29-3 9-13 8-15-1l-1-26z" fill="#c98d5a" stroke="#8a6a4f" strokeWidth="2.6" strokeLinejoin="round" />
+          <ellipse cx="50" cy="57" rx="34" ry="30" fill="#fff4e2" stroke="#8a6a4f" strokeWidth="2.6" />
+          <ellipse cx="36" cy="53" rx="12" ry="11" fill="#e6b98a" opacity=".85" />
+          <g fill="#e6b98a"><circle cx="37" cy="43" r="2.3" /><circle cx="63" cy="43" r="2.3" /></g>
+          <ellipse cx="27" cy="65" rx="5.5" ry="3.6" fill="#f6b8b0" opacity=".9" />
+          <ellipse cx="73" cy="65" rx="5.5" ry="3.6" fill="#f6b8b0" opacity=".9" />
+          <ellipse cx="50" cy="68" rx="13" ry="9.5" fill="#fffaf0" />
+          {eyes}
+          <ellipse cx="50" cy="62.5" rx="4.6" ry="3.2" fill={ink} />
+          <circle cx="48.6" cy="61.4" r="1" fill="#fff" opacity=".8" />
+          {mood === 'wow'
+            ? <ellipse cx="50" cy="72" rx="3" ry="3.6" fill={ink} />
+            : <path d="M50 65.5v3M50 68.5q-3 3.6-6.6 1.6M50 68.5q3 3.6 6.6 1.6" stroke={ink} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" fill="none" />}
+          {mood === 'happy' && <path d="M47.2 71.4q2.8 7 5.6 0z" fill="#f08f8f" stroke={ink} strokeWidth="1.2" strokeLinejoin="round" />}
+          <circle cx="50" cy="88" r="10" fill="#f5c453" stroke="#c99622" strokeWidth="2.6" />
+          <circle cx="50" cy="88" r="6" fill="none" stroke="#c99622" strokeWidth="1.7" opacity=".8" />
+          <path d="M50 84.5v7" stroke="#c99622" strokeWidth="2" strokeLinecap="round" />
+          <ellipse cx="38.5" cy="87" rx="5.2" ry="4.4" fill="#fff4e2" stroke="#8a6a4f" strokeWidth="2.2" />
+          <ellipse cx="61.5" cy="87" rx="5.2" ry="4.4" fill="#fff4e2" stroke="#8a6a4f" strokeWidth="2.2" />
+          <path className="twinkle" d="M88 26l1.8 4.2 4.2 1.8-4.2 1.8L88 38l-1.8-4.2L82 32l4.2-1.8z" fill="#f5c453" />
+          <path className="twinkle" style={{ animationDelay: '1.1s' }} d="M10 30l1.3 3 3 1.3-3 1.3L10 39l-1.3-3-3-1.3 3-1.3z" fill="#f2a7a0" />
+          {mood === 'sleepy' && (
+            <g fill="#8a6a4f" fontFamily="sans-serif" fontWeight="700"><text x="78" y="22" fontSize="11">z</text><text x="86" y="13" fontSize="8">z</text></g>
+          )}
+        </svg>
+      );
+    }
+
+    function EmptyState({ mood = 'sleepy', title, hint, className = 'py-8' }) {
+      return (
+        <div className={`flex flex-col items-center text-center gap-1 ${className}`}>
+          <Mascot mood={mood} className="w-24 h-24" />
+          <div className="text-sm font-bold text-latte-700 dark:text-neutral-200 mt-1">{title}</div>
+          {hint && <div className="text-xs text-latte-500 dark:text-neutral-400 leading-relaxed px-4">{hint}</div>}
+        </div>
+      );
+    }
+
+    function Chevron({ dir = 'right', className = 'w-4 h-4' }) {
+      const d = { right: 'M9 6l6 6-6 6', left: 'M15 6l-6 6 6 6', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6' }[dir];
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={d} />
+        </svg>
+      );
+    }
+    const OP_LIST = ['+', '-', '×', '÷'];
+    const EMOJI_CHOICES = [
+      '🍽️','🥪','🍱','🍜','🧋','☕','🍰','🍺','🥬','🛒','🛍️','👕','💄','🧴','🧹','🏠',
+      '💡','📱','🎮','🎬','🎁','🎓','📚','🐶','🚌','🛵','🚗','⛽','✈️','🏥','💊','🔧',
+      '💳','🧾','💼','💰','💵','🏦','📈','🧧'
+    ];
+    function normalizeBudgetMap(o) {
+      const out = {};
+      Object.entries(o || {}).forEach(([k, v]) => { if (Number(v) > 0) out[k] = Number(v); });
+      return out;
+    }
+    function sameBudgetMap(a, b) {
+      const na = normalizeBudgetMap(a), nb = normalizeBudgetMap(b);
+      const ka = Object.keys(na);
+      return ka.length === Object.keys(nb).length && ka.every((k) => na[k] === nb[k]);
+    }
+    const SETTINGS_PAGES = [
+      { key: 'profile', icon: '👤', title: '個人資料與外觀', desc: '暱稱、顯示主題、安裝 App' },
+      { key: 'ledgers', icon: '👫', title: '帳本與共同記帳', desc: '切換帳本、邀請成員、幣別' },
+      { key: 'categories', icon: '🏷️', title: '收支分類', desc: '新增、編輯、排序分類' },
+      { key: 'payment', icon: '💳', title: '付款方式', desc: '管理常用付款方式' },
+      { key: 'export', icon: '💾', title: '匯出與備份', desc: 'CSV 報表、JSON 備份還原' },
+    ];
 
     const CURRENCIES = [
       { code: 'TWD', symbol: 'NT$', name: '新台幣 (TWD)' },
@@ -194,6 +305,15 @@
       { code: 'HKD', symbol: 'HK$', name: '港幣 (HKD)' },
       { code: 'KRW', symbol: '₩', name: '韓元 (KRW)' },
     ];
+
+    function getEventPoint(e) {
+      const t = e && e.touches && e.touches[0];
+      return { x: t ? t.clientX : (e && e.clientX) || 0, y: t ? t.clientY : (e && e.clientY) || 0 };
+    }
+    function movedBeyond(e, start, threshold = 10) {
+      const p = getEventPoint(e);
+      return Math.hypot(p.x - start.x, p.y - start.y) > threshold;
+    }
 
     function getTodayStr() {
       try {
@@ -298,7 +418,7 @@
       const demoLedgers = [
         {
           id: 'demo_personal',
-          name: '我的個人帳本 (體驗模式)',
+          name: '我的個人帳本',
           type: 'personal',
           owner_id: 'demo_user',
           memberIds: ['demo_user'],
@@ -309,7 +429,7 @@
         },
         {
           id: 'demo_couple',
-          name: '我們的小窩共同帳本 (體驗模式)',
+          name: '我們的小窩共同帳本',
           type: 'couple',
           owner_id: 'demo_user',
           memberIds: ['demo_user', 'partner_user'],
@@ -446,7 +566,7 @@
       if (!dialog) return null;
 
       return (
-        <div className="fixed inset-0 z-[999] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[999] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 fade-enter">
           <div className="bg-white dark:bg-neutral-800 rounded-2xl max-w-md w-full p-6 shadow-xl border border-latte-200 dark:border-neutral-700 space-y-4">
             <h3 className="font-bold text-lg text-latte-900 dark:text-white">{dialog.title}</h3>
             {dialog.message && (
@@ -565,7 +685,7 @@
               <button
                 type="button"
                 onClick={onClose}
-                className="w-7 h-7 rounded-full bg-latte-200/70 dark:bg-neutral-700 text-latte-700 dark:text-neutral-300 text-xs flex items-center justify-center"
+                className="w-9 h-9 rounded-full bg-latte-200/70 dark:bg-neutral-700 text-latte-700 dark:text-neutral-300 text-xs flex items-center justify-center"
               >
                 ✕
               </button>
@@ -592,9 +712,9 @@
               <button
                 type="button"
                 onClick={prevMonth}
-                className="w-7 h-7 rounded-lg hover:bg-latte-100 dark:hover:bg-neutral-600 text-latte-700 dark:text-neutral-200 font-bold text-sm"
+                className="w-9 h-9 rounded-lg hover:bg-latte-100 dark:hover:bg-neutral-600 text-latte-700 dark:text-neutral-200 flex items-center justify-center"
               >
-                ‹
+                <Chevron dir="left" />
               </button>
               <span className="font-bold text-sm text-latte-900 dark:text-white">
                 {viewYear} 年 {String(viewMonth).padStart(2, '0')} 月
@@ -602,9 +722,9 @@
               <button
                 type="button"
                 onClick={nextMonth}
-                className="w-7 h-7 rounded-lg hover:bg-latte-100 dark:hover:bg-neutral-600 text-latte-700 dark:text-neutral-200 font-bold text-sm"
+                className="w-9 h-9 rounded-lg hover:bg-latte-100 dark:hover:bg-neutral-600 text-latte-700 dark:text-neutral-200 flex items-center justify-center"
               >
-                ›
+                <Chevron dir="right" />
               </button>
             </div>
 
@@ -616,7 +736,7 @@
               </div>
               <div className="grid grid-cols-7 gap-1 text-center">
                 {calendarCells.map((cell, idx) => {
-                  if (!cell) return <div key={`empty-${idx}`} className="h-8" />;
+                  if (!cell) return <div key={`empty-${idx}`} className="h-9" />;
                   const isSelected = cell.dateStr === initialDate;
                   const isToday = cell.dateStr === todayStr;
                   return (
@@ -627,7 +747,7 @@
                         onChange(cell.dateStr);
                         onClose();
                       }}
-                      className={`h-8 rounded-xl text-xs font-semibold transition flex items-center justify-center ${
+                      className={`h-9 rounded-xl text-sm font-semibold transition flex items-center justify-center ${
                         isSelected
                           ? 'bg-latte-600 text-white shadow-xs font-bold'
                           : isToday
@@ -646,7 +766,7 @@
       );
     }
 
-    function TransactionModal({ isDemoMode, onDemoSaveTx, onDemoReorderCategories, user, profile, activeLedger, currencySymbol = 'NT$', categories, paymentMethods, editingTx, showToast, onClose }) {
+    function TransactionModal({ isDemoMode, onDemoSaveTx, onDemoReorderCategories, user, profile, activeLedger, currencySymbol = 'NT$', categories, paymentMethods, transactions, editingTx, showToast, onClose }) {
       const [type, setType] = useState(editingTx?.type || 'expense');
       const [amountStr, setAmountStr] = useState(editingTx?.amount ? String(editingTx.amount) : '0');
       const [date, setDate] = useState(() => editingTx?.date || getTodayStr());
@@ -684,7 +804,10 @@
       const majorsKey = majors.join('|');
 
       const [selectedMajor, setSelectedMajor] = useState(editingTx?.major_category || '');
-      const currentMajorSubs = useMemo(() => filteredCats.filter((c) => c.major === selectedMajor), [filteredCats, selectedMajor]);
+      const currentMajorSubs = useMemo(
+        () => filteredCats.filter((c) => c.major === selectedMajor),
+        [filteredCats, selectedMajor]
+      );
       const [selectedSubCat, setSelectedSubCat] = useState(
         editingTx ? { major: editingTx.major_category, sub: editingTx.sub_category, emoji: '📝' } : null
       );
@@ -710,6 +833,15 @@
       const orderedSubsRef = useRef([]);
       const [draggingSubId, setDraggingSubId] = useState(null);
       const subPressTimerRef = useRef(null);
+      const pressStartRef = useRef({ x: 0, y: 0 });
+
+      // 拖曳排序時鎖住頁面捲動（React 的 touchmove 是 passive，無法 preventDefault）
+      useEffect(() => {
+        if (!draggingMajor && !draggingSubId) return;
+        const block = (e) => { if (e.cancelable) e.preventDefault(); };
+        document.addEventListener('touchmove', block, { passive: false });
+        return () => document.removeEventListener('touchmove', block);
+      }, [draggingMajor, draggingSubId]);
 
       useEffect(() => {
         setOrderedMajors(majors);
@@ -759,16 +891,24 @@
         }
       }
 
-      function handleMajorPointerDown(m) {
+      function handleMajorPointerDown(m, e) {
         if (majorPressTimerRef.current) clearTimeout(majorPressTimerRef.current);
+        pressStartRef.current = getEventPoint(e);
         majorPressTimerRef.current = setTimeout(() => {
           setDraggingMajor(m);
           if (navigator.vibrate) navigator.vibrate(25);
-        }, 1000);
+        }, 500);
       }
 
       function handleMajorTouchMove(e) {
-        if (!draggingMajor) return;
+        if (!draggingMajor) {
+          // 手指開始橫向滑動（捲動分類列）時取消長按判定，避免誤觸排序模式
+          if (majorPressTimerRef.current && movedBeyond(e, pressStartRef.current)) {
+            clearTimeout(majorPressTimerRef.current);
+            majorPressTimerRef.current = null;
+          }
+          return;
+        }
         if (e.cancelable) e.preventDefault();
         const touch = e.touches[0];
         const target = document.elementFromPoint(touch.clientX, touch.clientY);
@@ -827,16 +967,23 @@
         }
       }
 
-      function handleSubPointerDown(subKey) {
+      function handleSubPointerDown(subKey, e) {
         if (subPressTimerRef.current) clearTimeout(subPressTimerRef.current);
+        pressStartRef.current = getEventPoint(e);
         subPressTimerRef.current = setTimeout(() => {
           setDraggingSubId(subKey);
           if (navigator.vibrate) navigator.vibrate(25);
-        }, 1000);
+        }, 500);
       }
 
       function handleSubTouchMove(e) {
-        if (!draggingSubId) return;
+        if (!draggingSubId) {
+          if (subPressTimerRef.current && movedBeyond(e, pressStartRef.current)) {
+            clearTimeout(subPressTimerRef.current);
+            subPressTimerRef.current = null;
+          }
+          return;
+        }
         if (e.cancelable) e.preventDefault();
         const touch = e.touches[0];
         const target = document.elementFromPoint(touch.clientX, touch.clientY);
@@ -878,6 +1025,12 @@
         }
       }, [activePms.length]);
 
+      function changeType(t) {
+        if (t === type) return;
+        setType(t);
+        setSelectedMajor('');
+      }
+
       function handleSelectMajor(m) {
         setSelectedMajor(m);
         const firstSub = filteredCats.find((c) => c.major === m);
@@ -895,20 +1048,61 @@
           setAmountStr((prev) => (prev.length > 1 ? prev.slice(0, -1) : '0'));
           return;
         }
+        const OPS = ['+', '-', '×', '÷'];
         setAmountStr((prev) => {
-          if (key === '.') {
-            if (prev.includes('.')) return prev;
-            return prev + '.';
+          if (OPS.includes(key)) {
+            const last = prev[prev.length - 1];
+            if (OPS.includes(last) || last === '.') return prev.slice(0, -1) + key;
+            return prev + key;
           }
-          if (prev === '0') {
-            return key === '00' ? '0' : key;
+          const segment = prev.split(/[+\-×÷]/).pop();
+          if (key === '.') {
+            if (segment.includes('.')) return prev;
+            return segment === '' ? prev + '0.' : prev + '.';
+          }
+          if (segment === '0') {
+            if (key === '0' || key === '00') return prev;
+            return prev.slice(0, -1) + key;
           }
           return prev + key;
         });
       }
 
-      async function handleSubmit() {
-        const finalAmount = evaluateMathExpression(amountStr);
+      // 單一運算鍵：連按依序循環 + → − → × → ÷ → +
+      // 鍵盤改用 pointerdown 立即觸發，避免等 click 造成的延遲
+      const tapProps = (fn) => ({
+        onPointerDown: (e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; fn(); },
+        onClick: (e) => { if (e.detail === 0) fn(); },
+      });
+
+      function handleOpCycle() {
+        setAmountStr((prev) => {
+          const last = prev[prev.length - 1];
+          const i = OP_LIST.indexOf(last);
+          if (i >= 0) return prev.slice(0, -1) + OP_LIST[(i + 1) % OP_LIST.length];
+          if (last === '.') return prev.slice(0, -1) + OP_LIST[0];
+          return prev + OP_LIST[0];
+        });
+      }
+      const activeOp = OP_LIST.indexOf(amountStr[amountStr.length - 1]);
+
+      const hasOp = /[+\-×÷]/.test(amountStr);
+      const liveResult = evaluateMathExpression(amountStr);
+      const dateLabel = date.slice(0, 4) === getTodayStr().slice(0, 4) ? date.slice(5).replace('-', '/') : date.slice(2).replace(/-/g, '/');
+
+      function finishSave(again) {
+        if (again) {
+          setAmountStr('0');
+          setItemName('');
+          setNote('');
+          showToast('已新增，可繼續記下一筆');
+        } else {
+          onClose();
+        }
+      }
+
+      async function handleSubmit(continueAdd = false) {
+        const finalAmount = Math.round(evaluateMathExpression(amountStr) * 100) / 100;
         if (isNaN(finalAmount) || finalAmount <= 0) {
           showToast('請輸入大於 0 的有效金額');
           return;
@@ -944,7 +1138,7 @@
         if (isDemoMode) {
           onDemoSaveTx(payload, editingTx?.id);
           showToast(editingTx ? '已更新交易紀錄' : '已新增交易紀錄');
-          onClose();
+          finishSave(continueAdd && !editingTx);
           return;
         }
 
@@ -967,7 +1161,7 @@
             await db.collection('transactions').add(payload);
             showToast('已新增交易紀錄');
           }
-          onClose();
+          finishSave(continueAdd && !editingTx);
         } catch (err) {
           showToast('儲存失敗：' + err.message);
         } finally {
@@ -976,15 +1170,16 @@
       }
 
       return (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-4">
-          <div className="bg-white dark:bg-neutral-900 rounded-t-3xl md:rounded-3xl max-w-lg md:max-w-2xl w-full h-[645px] md:h-auto max-h-[95vh] p-4 sm:p-5 md:p-6 flex flex-col justify-between gap-2.5 md:gap-4 shadow-2xl overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-4 overscroll-contain fade-enter">
+          <div className="sheet-enter sheet-pad bg-white dark:bg-neutral-900 rounded-t-3xl md:rounded-3xl max-w-lg md:max-w-2xl w-full h-[min(700px,94dvh)] md:h-auto max-h-[95dvh] p-4 sm:p-5 md:p-6 flex flex-col justify-between gap-2.5 md:gap-4 shadow-2xl overflow-hidden">
+            <div className="md:hidden -mt-2 -mb-1.5 flex justify-center shrink-0"><span className="w-10 h-1 rounded-full bg-latte-200 dark:bg-neutral-700"></span></div>
             <div className="flex justify-between items-center shrink-0">
               <span className="text-base md:text-lg font-bold text-latte-800 dark:text-latte-100">{editingTx ? '編輯收支紀錄' : '新增收支紀錄'}</span>
-              <button type="button" onClick={onClose} className="w-8 h-8 rounded-full text-neutral-400 hover:bg-latte-100 dark:hover:bg-neutral-800 flex items-center justify-center shrink-0">✕</button>
+              <button type="button" onClick={onClose} className="w-9 h-9 rounded-full text-neutral-400 bg-latte-50 dark:bg-neutral-800 hover:bg-latte-100 dark:hover:bg-neutral-700 flex items-center justify-center shrink-0">✕</button>
             </div>
 
-            <div className="bg-latte-50 dark:bg-neutral-800/50 p-2.5 md:p-3.5 rounded-2xl space-y-2 shrink-0 border border-latte-200/60 dark:border-neutral-700/60">
-              <div className="flex items-center justify-between px-0.5">
+            <div className="bg-latte-50 dark:bg-neutral-800/50 p-2.5 md:p-3.5 rounded-2xl flex flex-col gap-2 flex-1 min-h-0 md:flex-none md:shrink-0 border border-latte-200/60 dark:border-neutral-700/60">
+              <div className="flex items-center justify-between px-0.5 shrink-0">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-bold text-latte-600 dark:text-neutral-400">選擇記帳分類</span>
                   <span className="text-[10px] text-latte-400 dark:text-neutral-500">（長按可調順序）</span>
@@ -999,8 +1194,9 @@
               <div
                 onTouchMove={handleMajorTouchMove}
                 onTouchEnd={handleMajorPointerUp}
+                onTouchCancel={handleMajorPointerUp}
                 onMouseUp={handleMajorPointerUp}
-                className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 px-0.5 select-none"
+                className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 px-0.5 select-none shrink-0"
               >
                 {orderedMajors.map((m) => {
                   const isDragging = draggingMajor === m;
@@ -1009,8 +1205,8 @@
                       key={m}
                       type="button"
                       data-major-name={m}
-                      onTouchStart={() => handleMajorPointerDown(m)}
-                      onMouseDown={() => handleMajorPointerDown(m)}
+                      onTouchStart={(e) => handleMajorPointerDown(m, e)}
+                      onMouseDown={(e) => handleMajorPointerDown(m, e)}
                       onMouseEnter={() => {
                         if (draggingMajor && draggingMajor !== m) {
                           const fromIdx = orderedMajorsRef.current.indexOf(draggingMajor);
@@ -1038,8 +1234,9 @@
               <div
                 onTouchMove={handleSubTouchMove}
                 onTouchEnd={handleSubPointerUp}
+                onTouchCancel={handleSubPointerUp}
                 onMouseUp={handleSubPointerUp}
-                className="h-[88px] md:h-[112px] overflow-y-auto no-scrollbar grid grid-cols-3 md:grid-cols-4 content-start gap-2 p-1.5 bg-white/70 dark:bg-neutral-900/40 rounded-xl border border-latte-200/60 dark:border-neutral-700/60 select-none"
+                className="flex-1 min-h-[108px] md:flex-none md:h-[112px] overflow-y-auto no-scrollbar grid grid-cols-4 content-start gap-1.5 p-1.5 bg-white/70 dark:bg-neutral-900/40 rounded-xl border border-latte-200/60 dark:border-neutral-700/60 select-none"
               >
                 {orderedSubs.map((c) => {
                   const subKey = c.id || c.sub;
@@ -1050,8 +1247,8 @@
                       key={subKey}
                       type="button"
                       data-sub-key={subKey}
-                      onTouchStart={() => handleSubPointerDown(subKey)}
-                      onMouseDown={() => handleSubPointerDown(subKey)}
+                      onTouchStart={(e) => handleSubPointerDown(subKey, e)}
+                      onMouseDown={(e) => handleSubPointerDown(subKey, e)}
                       onMouseEnter={() => {
                         if (draggingSubId && draggingSubId !== subKey) {
                           const fromIdx = orderedSubsRef.current.findIndex((item) => (item.id || item.sub) === draggingSubId);
@@ -1062,7 +1259,7 @@
                       onClick={() => {
                         if (!draggingSubId) setSelectedSubCat({ major: c.major, sub: c.sub, emoji: c.emoji || '📝' });
                       }}
-                      className={`flex items-center gap-1.5 p-2 rounded-xl border transition text-left cursor-grab active:cursor-grabbing ${
+                      className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl border transition text-center cursor-grab active:cursor-grabbing ${
                         isDragging
                           ? 'scale-105 border-latte-600 bg-latte-100 dark:bg-neutral-600 shadow-md z-10'
                           : isSelected
@@ -1070,8 +1267,8 @@
                           : 'border-latte-200 dark:border-neutral-700 bg-white/80 dark:bg-neutral-800 hover:bg-white'
                       }`}
                     >
-                      <span className="text-base shrink-0">{c.emoji || '📝'}</span>
-                      <span className="text-xs text-latte-800 dark:text-neutral-200 truncate">{c.sub}</span>
+                      <span className="text-xl leading-none shrink-0">{c.emoji || '📝'}</span>
+                      <span className="text-[11px] leading-tight text-latte-800 dark:text-neutral-200 truncate w-full">{c.sub}</span>
                     </button>
                   );
                 })}
@@ -1095,25 +1292,30 @@
               />
             </div>
 
-            <div className="md:hidden flex flex-col gap-2.5 flex-1 min-h-0">
+            <div className="md:hidden flex flex-col gap-2 shrink-0">
               <div className="bg-latte-100/70 dark:bg-neutral-800 px-3.5 py-2 rounded-2xl flex items-center justify-between border border-latte-200 dark:border-neutral-700 shrink-0">
                 <div className="min-w-0 flex items-baseline gap-2">
                   <span className="text-[11px] text-latte-500 shrink-0">金額</span>
-                  <div className="text-xl font-extrabold text-latte-900 dark:text-white truncate tracking-tight">
-                    {currencySymbol} {amountStr}
+                  <div className="min-w-0 flex flex-col">
+                    {hasOp && (
+                      <div className="text-[11px] leading-tight font-semibold text-latte-500 dark:text-neutral-400 truncate">{amountStr}</div>
+                    )}
+                    <div className={`text-xl leading-tight font-extrabold truncate tracking-tight ${type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                      {currencySymbol} {hasOp ? liveResult.toLocaleString() : amountStr}
+                    </div>
                   </div>
                 </div>
                 <div className="flex bg-white dark:bg-neutral-700 p-0.5 rounded-xl border border-latte-200 dark:border-neutral-600 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setType('expense')}
+                    onClick={() => changeType('expense')}
                     className={`px-3.5 py-1.5 rounded-lg font-bold text-xs transition ${type === 'expense' ? 'bg-rose-600 text-white shadow-xs' : 'text-latte-700 dark:text-neutral-300'}`}
                   >
                     支出
                   </button>
                   <button
                     type="button"
-                    onClick={() => setType('income')}
+                    onClick={() => changeType('income')}
                     className={`px-3.5 py-1.5 rounded-lg font-bold text-xs transition ${type === 'income' ? 'bg-emerald-600 text-white shadow-xs' : 'text-latte-700 dark:text-neutral-300'}`}
                   >
                     收入
@@ -1121,7 +1323,7 @@
                 </div>
               </div>
 
-              <div className="grid grid-cols-4 grid-rows-4 gap-1.5 flex-1 min-h-[218px]">
+              <div className="grid grid-cols-5 gap-1.5 shrink-0" style={{ gridTemplateRows: 'repeat(4, clamp(2.75rem, 7.2dvh, 3.4rem))' }}>
                 {[
                   ['1', '2', '3'],
                   ['4', '5', '6'],
@@ -1133,60 +1335,109 @@
                       <button
                         key={btn}
                         type="button"
-                        onClick={() => handleKeyPress(btn)}
-                        className="h-full w-full rounded-xl bg-latte-50 dark:bg-neutral-800 hover:bg-latte-200 dark:hover:bg-neutral-700 text-latte-900 dark:text-white font-bold text-lg shadow-2xs border border-latte-200/80 dark:border-neutral-700 transition active:scale-95 flex items-center justify-center touch-manipulation"
+                        {...tapProps(() => handleKeyPress(btn))}
+                        className="h-full w-full rounded-2xl bg-latte-50 dark:bg-neutral-800 dark: text-latte-900 dark:text-white font-bold text-xl shadow-2xs border border-latte-200/80 dark:border-neutral-700 transition-transform duration-75 active:scale-95 active:bg-latte-200 dark:active:bg-neutral-600 flex items-center justify-center touch-manipulation [-webkit-tap-highlight-color:transparent] focus:outline-none select-none"
                       >
                         {btn}
                       </button>
                     ))}
+
+                    {rIdx === 0 && (
+                      editingTx ? (
+                        <button
+                          type="button"
+                          onClick={onClose}
+                          className="h-full w-full rounded-2xl bg-latte-100 dark:bg-neutral-800 text-latte-700 dark:text-neutral-200 font-bold text-xs border border-latte-200 dark:border-neutral-700 shadow-2xs transition active:scale-95 flex items-center justify-center touch-manipulation [-webkit-tap-highlight-color:transparent] focus:outline-none"
+                        >
+                          取消
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleSubmit(true)}
+                          disabled={saving}
+                          className="h-full w-full rounded-2xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 font-bold text-xs border border-emerald-200 dark:border-emerald-800 shadow-2xs transition active:scale-95 flex flex-col items-center justify-center leading-tight touch-manipulation [-webkit-tap-highlight-color:transparent] focus:outline-none"
+                        >
+                          <span>新增</span>
+                          <span>再記</span>
+                        </button>
+                      )
+                    )}
                     {rIdx === 0 && (
                       <button
                         type="button"
                         onClick={() => setPmModalOpen(true)}
-                        className="h-full w-full px-1 rounded-xl bg-latte-200/80 dark:bg-neutral-700 text-latte-800 dark:text-neutral-100 font-bold text-xs shadow-2xs transition active:scale-95 flex flex-col items-center justify-center leading-tight border border-latte-300 dark:border-neutral-600 touch-manipulation"
+                        className="h-full w-full px-0.5 rounded-2xl bg-latte-200/80 dark:bg-neutral-700 text-latte-800 dark:text-neutral-100 font-bold text-xs shadow-2xs transition active:scale-95 flex flex-col items-center justify-center leading-tight border border-latte-300 dark:border-neutral-600 touch-manipulation [-webkit-tap-highlight-color:transparent] focus:outline-none"
                       >
                         <span>付款方式</span>
                         <span className="text-[10px] font-normal truncate max-w-full mt-0.5">{paymentMethod || '現金'}</span>
                       </button>
                     )}
+
                     {rIdx === 1 && (
-                      <div className="h-full w-full grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleKeyPress('backspace')}
-                          className="h-full w-full rounded-xl bg-latte-100 dark:bg-neutral-800 text-latte-800 dark:text-neutral-200 font-bold text-sm shadow-2xs border border-latte-200 dark:border-neutral-700 transition active:scale-95 flex items-center justify-center touch-manipulation"
-                          title="倒退刪除"
-                        >
-                          ⌫
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleKeyPress('AC')}
-                          className="h-full w-full rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 font-bold text-xs border border-amber-200 dark:border-amber-800 shadow-2xs transition active:scale-95 flex items-center justify-center touch-manipulation"
-                          title="全部清除"
-                        >
-                          AC
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        {...tapProps(handleOpCycle)}
+                        aria-label="運算符號（連按切換 加減乘除）"
+                        className="h-full w-full rounded-2xl bg-latte-200/70 dark:bg-neutral-700 border border-latte-300/70 dark:border-neutral-600 shadow-2xs transition active:scale-95 flex items-center justify-center gap-0.5 touch-manipulation [-webkit-tap-highlight-color:transparent] focus:outline-none"
+                      >
+                        {OP_LIST.map((op, i) => (
+                          <span
+                            key={op}
+                            className={`font-bold leading-none transition ${
+                              i === activeOp
+                                ? 'text-xl text-latte-900 dark:text-white'
+                                : 'text-xs text-latte-500/70 dark:text-neutral-400/70'
+                            }`}
+                          >
+                            {op === '-' ? '−' : op}
+                          </span>
+                        ))}
+                      </button>
+                    )}
+                    {rIdx === 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setDateModalOpen(true)}
+                        className="h-full w-full px-0.5 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-2xs transition active:scale-95 flex flex-col items-center justify-center leading-tight touch-manipulation [-webkit-tap-highlight-color:transparent] focus:outline-none"
+                      >
+                        <span>日期</span>
+                        <span className="text-[10px] font-normal opacity-95 truncate max-w-full mt-0.5">{dateLabel}</span>
+                      </button>
+                    )}
+
+                    {rIdx === 2 && (
+                      <button
+                        type="button"
+                        {...tapProps(() => handleKeyPress('backspace'))}
+                        className="h-full w-full rounded-2xl bg-latte-100 dark:bg-neutral-800 text-latte-800 dark:text-neutral-200 font-bold text-lg shadow-2xs border border-latte-200 dark:border-neutral-700 transition active:scale-95 flex items-center justify-center touch-manipulation [-webkit-tap-highlight-color:transparent] focus:outline-none"
+                        title="倒退刪除"
+                      >
+                        <svg className="w-7 h-7" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                          <path d="M12.5 7h12a3.5 3.5 0 0 1 3.5 3.5v11a3.5 3.5 0 0 1-3.5 3.5h-12a3.5 3.5 0 0 1-2.6-1.2L4.6 18a3 3 0 0 1 0-4l5.3-5.8A3.5 3.5 0 0 1 12.5 7z" fill="currentColor" fillOpacity="0.14" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
+                          <path d="M16.5 12.5l6 6M22.5 12.5l-6 6" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+                        </svg>
+                      </button>
                     )}
                     {rIdx === 2 && (
                       <button
                         type="button"
-                        onClick={() => setDateModalOpen(true)}
-                        className="h-full w-full px-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-2xs transition active:scale-95 flex flex-col items-center justify-center leading-tight touch-manipulation"
+                        onClick={() => handleSubmit()}
+                        disabled={saving}
+                        className="row-span-2 h-full w-full rounded-2xl bg-latte-700 text-white font-bold text-base shadow-md transition active:scale-95 flex items-center justify-center touch-manipulation [-webkit-tap-highlight-color:transparent] focus:outline-none"
                       >
-                        <span>日期</span>
-                        <span className="text-[10px] font-normal opacity-95 truncate max-w-full mt-0.5">{date}</span>
+                        {saving ? '儲存中' : '確定'}
                       </button>
                     )}
+
                     {rIdx === 3 && (
                       <button
                         type="button"
-                        onClick={() => handleSubmit()}
-                        disabled={saving}
-                        className="h-full w-full rounded-xl bg-latte-700 hover:bg-latte-800 text-white font-bold text-sm shadow-md transition active:scale-95 flex items-center justify-center touch-manipulation"
+                        {...tapProps(() => handleKeyPress('AC'))}
+                        className="h-full w-full rounded-2xl bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 font-bold text-sm border border-amber-200 dark:border-amber-800 shadow-2xs transition active:scale-95 flex items-center justify-center touch-manipulation [-webkit-tap-highlight-color:transparent] focus:outline-none"
+                        title="全部清除"
                       >
-                        {saving ? '儲存中' : '確定'}
+                        AC
                       </button>
                     )}
                   </React.Fragment>
@@ -1201,14 +1452,14 @@
                   <div className="grid grid-cols-2 bg-latte-100 dark:bg-neutral-800 p-1 rounded-xl border border-latte-200 dark:border-neutral-700">
                     <button
                       type="button"
-                      onClick={() => setType('expense')}
+                      onClick={() => changeType('expense')}
                       className={`py-2 rounded-lg font-bold text-sm transition ${type === 'expense' ? 'bg-rose-600 text-white shadow-xs' : 'text-latte-700 dark:text-neutral-300'}`}
                     >
                       支出
                     </button>
                     <button
                       type="button"
-                      onClick={() => setType('income')}
+                      onClick={() => changeType('income')}
                       className={`py-2 rounded-lg font-bold text-sm transition ${type === 'income' ? 'bg-emerald-600 text-white shadow-xs' : 'text-latte-700 dark:text-neutral-300'}`}
                     >
                       收入
@@ -1243,15 +1494,13 @@
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-latte-600 dark:text-neutral-400 mb-1.5">付款方式</label>
-                  <select
+                  <CustomSelect
+                    title="選擇付款方式"
                     value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-latte-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 text-sm font-semibold text-latte-800 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-latte-500"
-                  >
-                    {activePms.map((pm) => (
-                      <option key={pm.id || pm.name} value={pm.name}>{pm.name}</option>
-                    ))}
-                  </select>
+                    onChange={setPaymentMethod}
+                    options={activePms.map((pm) => ({ value: pm.name, label: pm.name }))}
+                    className="w-full p-2.5 rounded-xl border border-latte-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 text-sm font-semibold text-latte-800 dark:text-neutral-100"
+                  />
                 </div>
 
                 <div>
@@ -1275,6 +1524,16 @@
                 >
                   取消
                 </button>
+                {!editingTx && (
+                  <button
+                    type="button"
+                    onClick={() => handleSubmit(true)}
+                    disabled={saving}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-sm font-semibold transition"
+                  >
+                    新增再記
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleSubmit()}
@@ -1296,25 +1555,25 @@
           )}
 
           {pmModalOpen && (
-            <div className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 fade-enter">
               <div className="bg-latte-50 dark:bg-neutral-800 rounded-3xl p-5 max-w-xs w-full space-y-3 shadow-2xl border border-latte-200 dark:border-neutral-700">
                 <div className="flex items-center justify-between">
                   <h3 className="font-bold text-base text-latte-900 dark:text-white">選擇付款方式</h3>
                   <button
                     type="button"
                     onClick={() => setPmModalOpen(false)}
-                    className="w-7 h-7 rounded-full bg-latte-200/70 dark:bg-neutral-700 text-latte-700 dark:text-neutral-300 text-xs flex items-center justify-center"
+                    className="w-9 h-9 rounded-full bg-latte-200/70 dark:bg-neutral-700 text-latte-700 dark:text-neutral-300 text-xs flex items-center justify-center"
                   >
                     ✕
                   </button>
                 </div>
-                <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                <div className="space-y-1.5 max-h-60 overflow-y-auto">
                   {activePms.map((pm) => (
                     <button
                       key={pm.id || pm.name}
                       type="button"
                       onClick={() => { setPaymentMethod(pm.name); setPmModalOpen(false); }}
-                      className={`w-full text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition ${paymentMethod === pm.name ? 'bg-latte-600 text-white shadow-xs' : 'bg-white dark:bg-neutral-700 text-latte-800 dark:text-neutral-200 border border-latte-200/60 dark:border-neutral-600'}`}
+                      className={`w-full text-left px-4 py-3 rounded-xl text-sm font-semibold transition ${paymentMethod === pm.name ? 'bg-latte-600 text-white shadow-xs' : 'bg-white dark:bg-neutral-700 text-latte-800 dark:text-neutral-200 border border-latte-200/60 dark:border-neutral-600'}`}
                     >
                       {pm.name}
                     </button>
@@ -1323,6 +1582,127 @@
               </div>
             </div>
           )}
+        </div>
+      );
+    }
+
+    function shiftMonthStr(ym, delta) {
+      const [y, m] = String(ym || getYearMonthStr()).split('-').map(Number);
+      const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function CustomSelect({ value, onChange, options, disabled = false, className = '', title = '請選擇', placeholder = '請選擇' }) {
+      const [open, setOpen] = useState(false);
+      const cur = options.find((o) => String(o.value) === String(value));
+      return (
+        <>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setOpen(true)}
+            className={`flex items-center justify-between gap-1.5 text-left disabled:opacity-60 active:opacity-70 transition ${className}`}
+          >
+            <span className="truncate">{cur ? cur.label : placeholder}</span>
+            <Chevron dir="down" className="w-3.5 h-3.5 shrink-0 text-latte-500 dark:text-neutral-400" />
+          </button>
+          {open && ReactDOM.createPortal(
+            <div
+              className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-xs flex items-end md:items-center justify-center md:p-4 overscroll-contain fade-enter"
+              onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
+            >
+              <div className="sheet-enter sheet-pad bg-white dark:bg-neutral-800 rounded-t-3xl md:rounded-2xl w-full max-w-sm p-4 shadow-xl border border-latte-200 dark:border-neutral-700 space-y-3 max-h-[80dvh] flex flex-col">
+                <div className="flex items-center justify-between px-1">
+                  <h4 className="font-bold text-base text-latte-900 dark:text-white">{title}</h4>
+                  <button type="button" onClick={() => setOpen(false)} className="w-9 h-9 rounded-full bg-latte-100 dark:bg-neutral-700 text-neutral-500 flex items-center justify-center">✕</button>
+                </div>
+                <div className="space-y-1.5 overflow-y-auto min-h-0">
+                  {options.length === 0 && <div className="py-6 text-center text-xs text-latte-500 dark:text-neutral-400">{placeholder}</div>}
+                  {options.map((o) => {
+                    const sel = String(o.value) === String(value);
+                    return (
+                      <button
+                        key={o.value}
+                        type="button"
+                        onClick={() => { setOpen(false); onChange(o.value); }}
+                        className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-left transition ${sel ? 'bg-latte-600 text-white shadow-xs' : 'bg-latte-50 dark:bg-neutral-700/60 text-latte-800 dark:text-neutral-100 border border-latte-200/60 dark:border-neutral-600 active:bg-latte-100'}`}
+                      >
+                        <span className="truncate">{o.label}</span>
+                        {sel && <span className="shrink-0 ml-2">✓</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>,
+            document.body
+          )}
+        </>
+      );
+    }
+
+    function MonthPickerSheet({ value, onChange, onClose }) {
+      const [y0, m0] = String(value).split('-').map(Number);
+      const [year, setYear] = useState(y0);
+      const now = getYearMonthStr();
+      return ReactDOM.createPortal(
+        <div
+          className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-xs flex items-end md:items-center justify-center md:p-4 overscroll-contain fade-enter"
+          onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+        >
+          <div className="sheet-enter sheet-pad bg-white dark:bg-neutral-800 rounded-t-3xl md:rounded-2xl w-full max-w-sm p-5 shadow-xl border border-latte-200 dark:border-neutral-700 space-y-4">
+            <div className="flex items-center justify-between">
+              <button type="button" aria-label="前一年" onClick={() => setYear(year - 1)} className="w-10 h-10 rounded-xl bg-latte-100 dark:bg-neutral-700 text-latte-700 dark:text-neutral-200 flex items-center justify-center active:opacity-60"><Chevron dir="left" /></button>
+              <span className="font-bold text-base text-latte-900 dark:text-white">{year} 年</span>
+              <button type="button" aria-label="後一年" onClick={() => setYear(year + 1)} className="w-10 h-10 rounded-xl bg-latte-100 dark:bg-neutral-700 text-latte-700 dark:text-neutral-200 flex items-center justify-center active:opacity-60"><Chevron dir="right" /></button>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
+                const ym = `${year}-${String(m).padStart(2, '0')}`;
+                const sel = year === y0 && m === m0;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => { onChange(ym); onClose(); }}
+                    className={`py-3 rounded-xl text-sm font-bold transition ${sel ? 'bg-latte-600 text-white shadow-xs' : ym === now ? 'bg-latte-100 dark:bg-neutral-700 text-latte-800 dark:text-neutral-100 border border-latte-300 dark:border-neutral-500' : 'bg-latte-50 dark:bg-neutral-700/60 text-latte-800 dark:text-neutral-100 active:bg-latte-100'}`}
+                  >
+                    {m} 月
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex justify-between gap-2">
+              <button type="button" onClick={() => { onChange(now); onClose(); }} className="px-4 py-2.5 rounded-xl bg-latte-100 dark:bg-neutral-700 text-latte-700 dark:text-neutral-200 text-sm font-semibold">回到本月</button>
+              <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl bg-latte-100 dark:bg-neutral-700 text-latte-700 dark:text-neutral-200 text-sm font-semibold">取消</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      );
+    }
+
+    function formatMonthLabel(ym) {
+      const [y, m] = String(ym || '').split('-');
+      return y && m ? `${y}年${Number(m)}月` : '';
+    }
+
+    function MonthSwitcher({ value, onChange }) {
+      const [pickerOpen, setPickerOpen] = useState(false);
+      const arrowCls = 'w-8 h-9 shrink-0 flex items-center justify-center text-latte-700 dark:text-neutral-200 active:bg-latte-100 dark:active:bg-neutral-700 transition';
+      return (
+        <div className="flex items-center shrink-0 bg-white dark:bg-neutral-800 border border-latte-200 dark:border-neutral-700 rounded-xl shadow-2xs overflow-hidden">
+          <button type="button" aria-label="上個月" onClick={() => onChange(shiftMonthStr(value, -1))} className={arrowCls}><Chevron dir="left" /></button>
+          <button
+            type="button"
+            aria-label="選擇月份"
+            onClick={() => setPickerOpen(true)}
+            className="h-9 min-w-[5.75rem] px-1 flex items-center justify-center whitespace-nowrap text-sm font-bold text-latte-900 dark:text-white active:bg-latte-100 dark:active:bg-neutral-700 transition"
+          >
+            {formatMonthLabel(value)}
+          </button>
+          <button type="button" aria-label="下個月" onClick={() => onChange(shiftMonthStr(value, 1))} className={arrowCls}><Chevron dir="right" /></button>
+          {pickerOpen && <MonthPickerSheet value={value} onChange={onChange} onClose={() => setPickerOpen(false)} />}
         </div>
       );
     }
@@ -1492,36 +1872,39 @@
                 </button>
               </div>
               {periodMode === 'month' ? (
-                <input
-                  type="month"
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-white dark:bg-neutral-800 border border-latte-200 dark:border-neutral-700 text-xs sm:text-sm font-semibold shadow-2xs"
-                />
+                <MonthSwitcher value={selectedMonth} onChange={setSelectedMonth} />
               ) : (
-                <select
-                  value={selectedYear}
-                  onChange={(e) => setSelectedYear(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-white dark:bg-neutral-800 border border-latte-200 dark:border-neutral-700 text-xs sm:text-sm font-semibold shadow-2xs"
-                >
-                  {availableYears.map((y) => (
-                    <option key={y} value={y}>{y} 年</option>
-                  ))}
-                </select>
+                (() => {
+                  const yi = availableYears.indexOf(selectedYear);
+                  const arrowCls = 'w-8 h-9 shrink-0 flex items-center justify-center text-latte-700 dark:text-neutral-200 text-xl font-bold active:bg-latte-100 dark:active:bg-neutral-700 transition disabled:opacity-30';
+                  return (
+                    <div className="flex items-center bg-white dark:bg-neutral-800 border border-latte-200 dark:border-neutral-700 rounded-xl shadow-2xs overflow-hidden">
+                      <button type="button" aria-label="前一年" disabled={yi < 0 || yi >= availableYears.length - 1} onClick={() => setSelectedYear(availableYears[yi + 1])} className={arrowCls}><Chevron dir="left" /></button>
+                      <CustomSelect
+                        title="選擇年份"
+                        value={selectedYear}
+                        onChange={(v) => setSelectedYear(String(v))}
+                        options={availableYears.map((y) => ({ value: y, label: `${y} 年` }))}
+                        className="px-2 py-2 text-xs sm:text-sm font-semibold min-w-[4.75rem]"
+                      />
+                      <button type="button" aria-label="後一年" disabled={yi <= 0} onClick={() => setSelectedYear(availableYears[yi - 1])} className={arrowCls}><Chevron dir="right" /></button>
+                    </div>
+                  );
+                })()
               )}
             </div>
-            <div className="flex bg-white dark:bg-neutral-800 p-1 rounded-xl border border-latte-200 dark:border-neutral-700">
+            <div className="flex w-full sm:w-auto bg-white dark:bg-neutral-800 p-1 rounded-xl border border-latte-200 dark:border-neutral-700">
               <button
                 type="button"
                 onClick={() => setStatType('expense')}
-                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition ${statType === 'expense' ? 'bg-rose-600 text-white' : 'text-latte-700 dark:text-neutral-300'}`}
+                className={`flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-bold transition ${statType === 'expense' ? 'bg-rose-600 text-white' : 'text-latte-700 dark:text-neutral-300'}`}
               >
                 支出分析
               </button>
               <button
                 type="button"
                 onClick={() => setStatType('income')}
-                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition ${statType === 'income' ? 'bg-emerald-600 text-white' : 'text-latte-700 dark:text-neutral-300'}`}
+                className={`flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-bold transition ${statType === 'income' ? 'bg-emerald-600 text-white' : 'text-latte-700 dark:text-neutral-300'}`}
               >
                 收入分析
               </button>
@@ -1592,9 +1975,7 @@
             </div>
 
             {byMajor.length === 0 ? (
-              <div className="py-6 text-center text-xs text-latte-500">
-                {periodMode === 'year' ? '本年度' : '本月'}尚無{statType === 'expense' ? '支出' : '收入'}統計資料
-              </div>
+              <EmptyState mood="wow" title={`${periodMode === 'year' ? '本年度' : '本月'}尚無${statType === 'expense' ? '支出' : '收入'}統計`} hint="記幾筆帳之後，這裡就會長出圖表囉" className="py-6" />
             ) : (
               <div className="space-y-5">
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-5 py-2 bg-latte-50/70 dark:bg-neutral-900/40 rounded-2xl p-4 border border-latte-100 dark:border-neutral-700/60">
@@ -1660,7 +2041,7 @@
                               {item.name} ({item.pct}%)
                               {isPersonal && (
                                 <span className="text-[10px] text-latte-500 dark:text-neutral-400 font-normal">
-                                  · {item.items.length} 筆 {isExpanded ? '▲' : '▼'}
+                                  · {item.items.length} 筆 <Chevron dir={isExpanded ? 'up' : 'down'} className="w-3 h-3 inline -mt-0.5" />
                                 </span>
                               )}
                             </span>
@@ -1742,48 +2123,67 @@
     }
 
     function SwipeableTransactionItem({ tx, activeLedger, currencySymbol, categoryEmoji, onEditClick, onDeleteClick }) {
+      const OPEN_X = -128;
       const [offsetX, setOffsetX] = useState(0);
-      const startXRef = useRef(0);
-      const isSwipingRef = useRef(false);
+      const [swiping, setSwiping] = useState(false);
+      const startRef = useRef({ x: 0, y: 0, base: 0 });
+      const lockRef = useRef(null); // null | 'h' | 'v'
+      const swipedAtRef = useRef(0);
+      const actRef = useRef(0);
+      // 按鈕直接在 touchend 觸發並擋掉後續 click，避免第一下被吃掉、需點兩次
+      const actProps = (fn) => ({
+        onTouchStart: (e) => e.stopPropagation(),
+        onTouchEnd: (e) => {
+          e.stopPropagation();
+          if (e.cancelable) e.preventDefault();
+          actRef.current = Date.now();
+          fn();
+        },
+        onClick: () => { if (Date.now() - actRef.current > 600) fn(); },
+      });
 
       function handleTouchStart(e) {
-        startXRef.current = e.touches[0].clientX;
-        isSwipingRef.current = true;
+        const t = e.touches[0];
+        startRef.current = { x: t.clientX, y: t.clientY, base: offsetX };
+        lockRef.current = null;
       }
 
       function handleTouchMove(e) {
-        if (!isSwipingRef.current) return;
-        const diff = e.touches[0].clientX - startXRef.current;
-        if (diff < 0) {
-          setOffsetX(Math.max(diff, -120));
-        } else {
-          setOffsetX(0);
+        const t = e.touches[0];
+        const dx = t.clientX - startRef.current.x;
+        const dy = t.clientY - startRef.current.y;
+        if (!lockRef.current) {
+          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+          lockRef.current = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+          if (lockRef.current === 'h') setSwiping(true);
         }
+        if (lockRef.current !== 'h') return; // 垂直捲動時不處理，避免列表捲動時卡片亂動
+        setOffsetX(Math.min(0, Math.max(OPEN_X - 12, startRef.current.base + dx)));
       }
 
       function handleTouchEnd() {
-        isSwipingRef.current = false;
-        if (offsetX < -45) {
-          setOffsetX(-116);
-        } else {
-          setOffsetX(0);
+        if (lockRef.current === 'h') {
+          swipedAtRef.current = Date.now();
+          setOffsetX((prev) => (prev < OPEN_X / 2.5 ? OPEN_X : 0));
         }
+        lockRef.current = null;
+        setSwiping(false);
       }
 
       return (
-        <div className="relative overflow-hidden bg-latte-100 dark:bg-neutral-900">
+        <div data-swipe-row="1" className="relative overflow-hidden bg-latte-100 dark:bg-neutral-900">
           <div className="absolute inset-y-0 right-0 flex items-center">
             <button
               type="button"
-              onClick={() => { setOffsetX(0); onEditClick(tx); }}
-              className="h-full px-4 bg-latte-600 text-white text-xs font-semibold flex items-center justify-center"
+              {...actProps(() => { setOffsetX(0); onEditClick(tx); })}
+              className="h-full w-16 bg-latte-600 text-white text-sm font-semibold flex items-center justify-center touch-manipulation select-none"
             >
               編輯
             </button>
             <button
               type="button"
-              onClick={() => { setOffsetX(0); onDeleteClick(tx); }}
-              className="h-full px-4 bg-rose-600 text-white text-xs font-semibold flex items-center justify-center"
+              {...actProps(() => { setOffsetX(0); onDeleteClick(tx); })}
+              className="h-full w-16 bg-rose-600 text-white text-sm font-semibold flex items-center justify-center touch-manipulation select-none"
             >
               刪除
             </button>
@@ -1793,9 +2193,14 @@
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
-            onClick={() => { if (offsetX !== 0) setOffsetX(0); }}
-            style={{ transform: `translateX(${offsetX}px)` }}
-            className="relative bg-white dark:bg-neutral-800 px-4 py-3 flex items-center justify-between gap-2.5 transition-transform duration-150 group"
+            onTouchCancel={handleTouchEnd}
+            onClick={() => { if (Date.now() - swipedAtRef.current < 450) return; if (offsetX !== 0) setOffsetX(0); }}
+            style={{
+              transform: `translateX(${offsetX}px)`,
+              transition: swiping ? 'none' : 'transform 180ms ease',
+              touchAction: 'pan-y',
+            }}
+            className="relative bg-white dark:bg-neutral-800 px-4 py-3 flex items-center justify-between gap-2.5 group"
           >
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-latte-100 dark:bg-neutral-700 flex items-center justify-center text-base shrink-0">
@@ -1889,19 +2294,52 @@
           }));
       }, [transactions]);
 
+      const swipeRef = useRef(null);
+      function goMonth(delta) {
+        setSelectedMonth(shiftMonthStr(selectedMonth, delta));
+        setCustomDateRange({ ...customDateRange, enabled: false });
+        setShowCustom(false);
+      }
+      function onHomeTouchStart(e) {
+        if (e.touches.length !== 1 || e.target.closest('[data-swipe-row]')) { swipeRef.current = null; return; }
+        swipeRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+      function onHomeTouchEnd(e) {
+        const st = swipeRef.current;
+        swipeRef.current = null;
+        if (!st) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - st.x;
+        const dy = t.clientY - st.y;
+        if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) goMonth(dx < 0 ? 1 : -1);
+      }
+
       return (
-        <div className="space-y-5">
+        <div className="space-y-5 min-h-[60vh]" onTouchStart={onHomeTouchStart} onTouchEnd={onHomeTouchEnd}>
+          {(() => {
+            const h = new Date().getHours();
+            const hello = h < 5 ? '夜深了，記完早點休息' : h < 11 ? '早安，新的一天也輕鬆記帳' : h < 14 ? '午安，今天吃得開心嗎' : h < 18 ? '下午好，喝杯飲料再繼續' : '晚上好，來回顧今天的花費';
+            const bal = summary.balance;
+            const sub = (summary.income + summary.expense) === 0 ? '這個月還是一張白紙，慢慢來' : bal >= 0 ? '本月目前有結餘，做得很棒！' : '本月支出多了一些，下個月再加油';
+            return (
+              <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-latte-100 to-white dark:from-neutral-800 dark:to-neutral-800 border border-latte-200/70 dark:border-neutral-700 shadow-2xs">
+                <Mascot mood={bal < 0 && summary.expense > 0 ? 'wow' : 'happy'} className="w-10 h-10 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-latte-900 dark:text-white truncate">{hello}</div>
+                  <div className="text-[11px] text-latte-600 dark:text-neutral-400 truncate">{sub}</div>
+                </div>
+              </div>
+            );
+          })()}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
-              <input
-                type="month"
+              <MonthSwitcher
                 value={selectedMonth}
-                onChange={(e) => {
-                  setSelectedMonth(e.target.value);
+                onChange={(v) => {
+                  setSelectedMonth(v);
                   setCustomDateRange({ ...customDateRange, enabled: false });
                   setShowCustom(false);
                 }}
-                className="px-3 py-2 rounded-xl bg-white dark:bg-neutral-800 border border-latte-200 dark:border-neutral-700 text-xs sm:text-sm font-semibold shadow-2xs"
               />
               <button
                 type="button"
@@ -2061,7 +2499,7 @@
               <span>收支明細（共 {transactions.length} 筆）</span>
             </div>
             {transactions.length === 0 ? (
-              <div className="p-8 text-center text-sm text-latte-500 dark:text-neutral-400">此期間尚無收支紀錄</div>
+              <EmptyState mood="sleepy" title="這段期間還沒有紀錄" hint="點下方「＋ 記帳」，記下第一筆吧" className="py-10" />
             ) : (
               <div>
                 {groupedTransactions.map((group) => (
@@ -2102,11 +2540,79 @@
       );
     }
 
+    function EmojiPicker({ value, onChange }) {
+      return (
+        <div className="space-y-2">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-latte-100 dark:bg-neutral-700 flex items-center justify-center text-2xl shrink-0">{value || '📝'}</div>
+            <input
+              type="text"
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder="選擇下方圖示，或自行輸入"
+              className="flex-1 min-w-0 p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-8 gap-1 max-h-[7.5rem] overflow-y-auto no-scrollbar p-1.5 rounded-xl bg-latte-50 dark:bg-neutral-900/40 border border-latte-200/70 dark:border-neutral-700">
+            {EMOJI_CHOICES.map((em) => (
+              <button
+                key={em}
+                type="button"
+                onClick={() => onChange(em)}
+                className={`h-9 rounded-lg text-lg flex items-center justify-center transition ${value === em ? 'bg-latte-600/20 ring-2 ring-latte-600' : 'active:bg-latte-200 dark:active:bg-neutral-700'}`}
+              >
+                {em}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function BudgetAmountInput({ symbol, value, onChange, small = false }) {
+      return (
+        <div className={`flex items-center gap-1 rounded-xl border border-latte-200 dark:border-neutral-600 bg-latte-50 dark:bg-neutral-700/60 focus-within:ring-2 focus-within:ring-latte-500 ${small ? 'px-2 py-1' : 'px-2.5 py-1.5'}`}>
+          <span className="text-[11px] text-latte-500 dark:text-neutral-400 shrink-0">{symbol}</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min="0"
+            value={value || ''}
+            placeholder="0"
+            onChange={(e) => onChange(Number(e.target.value) || 0)}
+            className={`${small ? 'w-20' : 'w-24'} bg-transparent text-right font-bold focus:outline-none`}
+          />
+        </div>
+      );
+    }
+
+    function BudgetBar({ symbol, budget, used }) {
+      const b = Number(budget) || 0;
+      if (b <= 0) return null;
+      const pct = Math.round((used / b) * 100);
+      const over = used > b;
+      const barColor = pct >= 100 ? 'bg-rose-600' : pct >= 70 ? 'bg-amber-500' : 'bg-emerald-500';
+      return (
+        <div className="space-y-1">
+          <div className="w-full h-2.5 rounded-full bg-latte-100 dark:bg-neutral-700 overflow-hidden">
+            <div className={`h-full ${barColor} transition-all rounded-full`} style={{ width: `${Math.min(pct, 100)}%` }}></div>
+          </div>
+          <div className="flex justify-between text-[11px] text-latte-600 dark:text-neutral-300">
+            <span>已用 {symbol}{used.toLocaleString()}（{pct}%）</span>
+            <span className={over ? 'text-rose-600 dark:text-rose-400 font-semibold' : ''}>
+              {over ? `超支 ${symbol}${(used - b).toLocaleString()}` : `剩餘 ${symbol}${(b - used).toLocaleString()}`}
+            </span>
+          </div>
+        </div>
+      );
+    }
+
     function BudgetView({ isDemoMode, onDemoSaveBudget, activeLedger, currencySymbol, selectedMonth, setSelectedMonth, categories, transactions, budgetDoc, showToast }) {
       const [totalInput, setTotalInput] = useState(0);
       const [majorsInput, setMajorsInput] = useState({});
       const [subsInput, setSubsInput] = useState({});
       const [expandedMajors, setExpandedMajors] = useState({});
+      const [saving, setSaving] = useState(false);
 
       useEffect(() => {
         if (budgetDoc) {
@@ -2115,13 +2621,6 @@
           setSubsInput(budgetDoc.subs || {});
         }
       }, [budgetDoc]);
-
-      const toggleMajorExpand = (majorName) => {
-        setExpandedMajors((prev) => ({
-          ...prev,
-          [majorName]: !prev[majorName],
-        }));
-      };
 
       const expenseCats = useMemo(() => categories.filter((c) => c.type === 'expense' && !c.is_archived), [categories]);
       const majors = useMemo(() => [...new Set(expenseCats.map((c) => c.major))], [expenseCats]);
@@ -2136,10 +2635,23 @@
         const map = {};
         transactions.forEach((t) => {
           const key = `${t.major_category}::${t.sub_category}`;
-          map[key] = (map[key] || 0) + (Number(t.amount) || 0);
+          map[key] = (map[t.major_category + '::' + t.sub_category] || 0) + (Number(t.amount) || 0);
         });
         return map;
       }, [transactions]);
+
+      const dirty =
+        (Number(totalInput) || 0) !== (Number(budgetDoc?.total) || 0) ||
+        !sameBudgetMap(majorsInput, budgetDoc?.majors) ||
+        !sameBudgetMap(subsInput, budgetDoc?.subs);
+
+      const allocatedMajors = Object.values(normalizeBudgetMap(majorsInput)).reduce((a, v) => a + v, 0);
+
+      function resetInputs() {
+        setTotalInput(budgetDoc?.total || 0);
+        setMajorsInput(budgetDoc?.majors || {});
+        setSubsInput(budgetDoc?.subs || {});
+      }
 
       async function saveBudgets() {
         if (!activeLedger) return;
@@ -2147,144 +2659,148 @@
           ledger_id: activeLedger.id,
           month: selectedMonth,
           total: Number(totalInput) || 0,
-          majors: majorsInput,
-          subs: subsInput,
+          majors: normalizeBudgetMap(majorsInput),
+          subs: normalizeBudgetMap(subsInput),
         };
         if (isDemoMode) {
           onDemoSaveBudget?.(`${activeLedger.id}_${selectedMonth}`, payload);
           showToast('本月預算設定已儲存');
           return;
         }
+        setSaving(true);
         try {
           const budgetId = `${activeLedger.id}_${selectedMonth}`;
           await firebase.firestore().collection('budgets').doc(budgetId).set(payload);
           showToast('本月預算設定已儲存');
         } catch (err) {
           showToast('儲存預算失敗：' + err.message);
+        } finally {
+          setSaving(false);
         }
       }
 
-      function renderProgressBar(label, budgetAmt, usedAmt) {
-        const b = Number(budgetAmt) || 0;
-        if (b <= 0) return null;
-        const pct = Math.round((usedAmt / b) * 100);
-        const remaining = b - usedAmt;
-        let barColor = 'bg-emerald-500';
-        if (pct >= 100) barColor = 'bg-rose-600';
-        else if (pct >= 70) barColor = 'bg-amber-500';
-
-        return (
-          <div key={label} className="p-4 rounded-xl bg-latte-50 dark:bg-neutral-700/50 space-y-2 text-sm">
-            <div className="flex justify-between font-semibold">
-              <span>{label}</span>
-              <span>使用率：{pct}%</span>
-            </div>
-            <div className="w-full h-3 rounded-full bg-latte-200 dark:bg-neutral-600 overflow-hidden">
-              <div className={`h-full ${barColor} transition-all`} style={{ width: `${Math.min(pct, 100)}%` }}></div>
-            </div>
-            <div className="flex justify-between text-xs text-latte-600 dark:text-neutral-300">
-              <span>預算：{currencySymbol}{b.toLocaleString()}</span>
-              <span>已用：{currencySymbol}{usedAmt.toLocaleString()}</span>
-              <span>剩餘：{currencySymbol}{remaining.toLocaleString()}</span>
-            </div>
-          </div>
-        );
-      }
-
       return (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <input
-                type="month"
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="px-3 py-2 rounded-xl bg-white dark:bg-neutral-800 border border-latte-300 dark:border-neutral-600 text-sm font-semibold"
-              />
-            </div>
-            <button type="button" onClick={saveBudgets} className="px-4 py-2 rounded-xl bg-latte-600 text-white text-sm font-semibold">儲存預算設定</button>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <MonthSwitcher value={selectedMonth} onChange={setSelectedMonth} />
+            {dirty && <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">有未儲存的變更</span>}
           </div>
 
-          <div className="bg-white dark:bg-neutral-800 rounded-2xl p-5 border border-latte-200 dark:border-neutral-700 space-y-3">
-            <h3 className="font-bold text-base">本月預算執行進度</h3>
-            {renderProgressBar('每月總支出預算', totalInput, actualTotal)}
-            {majors.map((m) => renderProgressBar(`大分類：${m}`, majorsInput[m], actualByMajor[m] || 0))}
-            {expenseCats.map((c) => {
-              const key = `${c.major}::${c.sub}`;
-              return renderProgressBar(`子分類：${c.major} - ${c.sub}`, subsInput[key], actualBySub[key] || 0);
-            })}
+          <div className="bg-white dark:bg-neutral-800 rounded-2xl p-4 border border-latte-200 dark:border-neutral-700 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-bold text-sm text-latte-900 dark:text-white">每月總支出預算</div>
+                <div className="text-[11px] text-latte-500 dark:text-neutral-400 mt-0.5">本月已支出 {currencySymbol}{actualTotal.toLocaleString()}</div>
+              </div>
+              <BudgetAmountInput symbol={currencySymbol} value={totalInput} onChange={setTotalInput} />
+            </div>
+            <BudgetBar symbol={currencySymbol} budget={totalInput} used={actualTotal} />
+            {Number(totalInput) > 0 && allocatedMajors > 0 && (
+              <div className={`text-[11px] ${allocatedMajors > Number(totalInput) ? 'text-rose-600 dark:text-rose-400' : 'text-latte-500 dark:text-neutral-400'}`}>
+                大分類已分配 {currencySymbol}{allocatedMajors.toLocaleString()}
+                {allocatedMajors > Number(totalInput)
+                  ? `，超出總預算 ${currencySymbol}${(allocatedMajors - Number(totalInput)).toLocaleString()}`
+                  : `，尚未分配 ${currencySymbol}${(Number(totalInput) - allocatedMajors).toLocaleString()}`}
+              </div>
+            )}
           </div>
 
-          <div className="bg-white dark:bg-neutral-800 rounded-2xl p-5 border border-latte-200 dark:border-neutral-700 space-y-4 text-sm">
-            <h3 className="font-bold text-base">設定預算上限（點擊大分類展開子分類）</h3>
-            <div className="flex items-center justify-between gap-4 border-b border-latte-100 dark:border-neutral-700 pb-3">
-              <span className="font-bold">每月總支出預算</span>
-              <input
-                type="number"
-                min="0"
-                value={totalInput}
-                onChange={(e) => setTotalInput(e.target.value)}
-                className="w-36 p-2 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-right"
-              />
-            </div>
+          {majors.length === 0 && (
+            <EmptyState mood="wow" title="還沒有支出分類" hint="先到「設定 → 收支分類」新增幾個吧" />
+          )}
 
-            {majors.map((m) => {
-              const isExpanded = !!expandedMajors[m];
-              const subItems = expenseCats.filter((c) => c.major === m);
-              return (
-                <div key={m} className="space-y-2 border-b border-latte-100 dark:border-neutral-700 pb-3">
-                  <div className="flex items-center justify-between gap-4">
-                    <button
-                      type="button"
-                      onClick={() => toggleMajorExpand(m)}
-                      className="flex items-center gap-2 font-semibold text-left hover:text-latte-600 dark:hover:text-latte-300 py-1"
-                    >
-                      <span className="text-xs w-4 inline-block text-latte-500">
-                        {isExpanded ? '▼' : '▶'}
+          {majors.map((m) => {
+            const subItems = expenseCats.filter((c) => c.major === m);
+            const isExpanded = !!expandedMajors[m];
+            const used = actualByMajor[m] || 0;
+            const subSum = subItems.reduce((a, c) => a + (Number(subsInput[`${c.major}::${c.sub}`]) || 0), 0);
+            return (
+              <div key={m} className="bg-white dark:bg-neutral-800 rounded-2xl p-4 border border-latte-200 dark:border-neutral-700 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedMajors((prev) => ({ ...prev, [m]: !prev[m] }))}
+                    className="flex items-center gap-2.5 min-w-0 text-left py-1"
+                  >
+                    <span className="w-9 h-9 rounded-xl bg-latte-100 dark:bg-neutral-700 flex items-center justify-center text-lg shrink-0">{subItems[0]?.emoji || '📝'}</span>
+                    <span className="min-w-0">
+                      <span className="block font-bold text-sm text-latte-900 dark:text-white truncate">{m}</span>
+                      <span className="block text-[11px] text-latte-500 dark:text-neutral-400">
+                        {subItems.length} 項子分類 <Chevron dir={isExpanded ? 'up' : 'down'} className="w-3 h-3 inline -mt-0.5" />
                       </span>
-                      <span>大分類：{m}</span>
-                      <span className="text-xs font-normal text-latte-400">
-                        ({subItems.length} 項子分類)
-                      </span>
-                    </button>
-                    <input
-                      type="number"
-                      min="0"
-                      value={majorsInput[m] || ''}
-                      placeholder="0"
-                      onChange={(e) => setMajorsInput({ ...majorsInput, [m]: Number(e.target.value) || 0 })}
-                      className="w-36 p-2 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-right"
-                    />
-                  </div>
-                  {isExpanded && (
-                    <div className="pl-6 space-y-1.5 pt-1">
-                      {subItems.map((c) => {
-                        const key = `${c.major}::${c.sub}`;
-                        return (
-                          <div key={key} className="flex items-center justify-between gap-4 text-xs text-latte-600 dark:text-neutral-300">
-                            <span>- 子分類：{c.sub}</span>
-                            <input
-                              type="number"
-                              min="0"
-                              value={subsInput[key] || ''}
-                              placeholder="0"
-                              onChange={(e) => setSubsInput({ ...subsInput, [key]: Number(e.target.value) || 0 })}
-                              className="w-32 p-1.5 rounded-lg border dark:bg-neutral-700 dark:border-neutral-600 text-right"
+                    </span>
+                  </button>
+                  <BudgetAmountInput
+                    symbol={currencySymbol}
+                    value={majorsInput[m]}
+                    onChange={(v) => setMajorsInput({ ...majorsInput, [m]: v })}
+                  />
+                </div>
+
+                {Number(majorsInput[m]) > 0 ? (
+                  <BudgetBar symbol={currencySymbol} budget={majorsInput[m]} used={used} />
+                ) : (
+                  used > 0 && <div className="text-[11px] text-latte-500 dark:text-neutral-400">本月已支出 {currencySymbol}{used.toLocaleString()}（未設定預算）</div>
+                )}
+
+                {isExpanded && (
+                  <div className="pt-3 border-t border-latte-100 dark:border-neutral-700 space-y-3">
+                    {subItems.map((c) => {
+                      const key = `${c.major}::${c.sub}`;
+                      const subUsed = actualBySub[key] || 0;
+                      return (
+                        <div key={key} className="space-y-2">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-base shrink-0">{c.emoji || '📝'}</span>
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-latte-800 dark:text-neutral-100 truncate">{c.sub}</div>
+                                {subUsed > 0 && <div className="text-[11px] text-latte-500 dark:text-neutral-400">已支出 {currencySymbol}{subUsed.toLocaleString()}</div>}
+                              </div>
+                            </div>
+                            <BudgetAmountInput
+                              small
+                              symbol={currencySymbol}
+                              value={subsInput[key]}
+                              onChange={(v) => setSubsInput({ ...subsInput, [key]: v })}
                             />
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                          {Number(subsInput[key]) > 0 && <BudgetBar symbol={currencySymbol} budget={subsInput[key]} used={subUsed} />}
+                        </div>
+                      );
+                    })}
+                    {subSum > 0 && (
+                      <div className={`text-[11px] ${Number(majorsInput[m]) > 0 && subSum > Number(majorsInput[m]) ? 'text-rose-600 dark:text-rose-400' : 'text-latte-500 dark:text-neutral-400'}`}>
+                        子分類合計 {currencySymbol}{subSum.toLocaleString()}
+                        {Number(majorsInput[m]) > 0 && subSum > Number(majorsInput[m]) ? '，已超過大分類預算' : ''}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {dirty && (
+            <div className="fixed inset-x-0 z-20 px-4 flex justify-center bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:bottom-6 fade-enter">
+              <div className="flex items-center gap-2 p-2 rounded-2xl bg-white/95 dark:bg-neutral-800/95 backdrop-blur-md border border-latte-200 dark:border-neutral-700 shadow-2xl w-full max-w-sm">
+                <button type="button" onClick={resetInputs} className="px-4 py-3 rounded-xl bg-latte-100 dark:bg-neutral-700 text-latte-700 dark:text-neutral-200 text-sm font-semibold">還原</button>
+                <button
+                  type="button"
+                  onClick={saveBudgets}
+                  disabled={saving}
+                  className="flex-1 py-3 rounded-xl bg-latte-700 hover:bg-latte-800 active:scale-[0.99] text-white text-sm font-bold transition"
+                >
+                  {saving ? '儲存中...' : '儲存預算設定'}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       );
     }
 
-    function SettingsView({ isDemoMode, onDemoUpdate, onOpenConfigModal, onExitDemo, user, profile, ledgers, activeLedger, setActiveLedgerId, invitations, categories, paymentMethods, transactions, theme, setTheme, showToast, askConfirm, askPrompt, askChoice, onInstallApp, isStandalone }) {
+    function SettingsView({ currencies = CURRENCIES, setCurrencies, mobilePage, setMobilePage, isDemoMode, onDemoUpdate, onOpenConfigModal, onExitDemo, user, profile, ledgers, activeLedger, setActiveLedgerId, invitations, categories, paymentMethods, transactions, theme, setTheme, showToast, askConfirm, askPrompt, askChoice, onInstallApp, isStandalone }) {
       const [nicknameInput, setNicknameInput] = useState(profile?.nickname || '');
       const [newCoupleLedgerName, setNewCoupleLedgerName] = useState('');
       const [inviteEmail, setInviteEmail] = useState('');
@@ -2292,15 +2808,11 @@
       const csvFileInputRef = useRef(null);
       const jsonFileInputRef = useRef(null);
 
-      const [mobileExpandedSection, setMobileExpandedSection] = useState('profile');
-      const toggleMobileSection = (sectionKey) => {
-        setMobileExpandedSection((prev) => (prev === sectionKey ? '' : sectionKey));
-      };
+      useEffect(() => { window.scrollTo(0, 0); }, [mobilePage]);
 
       const [catType, setCatType] = useState('expense');
-      const [catEmoji, setCatEmoji] = useState('📝');
-      const [catMajor, setCatMajor] = useState('');
-      const [catSub, setCatSub] = useState('');
+      const [catSheet, setCatSheet] = useState(null); // null | { mode: 'addMajor' | 'addSub', major? }
+      const justDraggedRef = useRef(false);
       const [newPmName, setNewPmName] = useState('');
 
       const [editingCategory, setEditingCategory] = useState(null);
@@ -2309,6 +2821,14 @@
       const [draggingCatId, setDraggingCatId] = useState(null);
       const longPressTimerRef = useRef(null);
       const orderedCatsRef = useRef([]);
+      const catPressStartRef = useRef({ x: 0, y: 0 });
+
+      useEffect(() => {
+        if (!draggingCatId) return;
+        const block = (e) => { if (e.cancelable) e.preventDefault(); };
+        document.addEventListener('touchmove', block, { passive: false });
+        return () => document.removeEventListener('touchmove', block);
+      }, [draggingCatId]);
 
       useEffect(() => {
         setOrderedCats(categories || []);
@@ -2559,8 +3079,33 @@
         }
       }
 
+      const [currencySheetOpen, setCurrencySheetOpen] = useState(false);
+      const [newCur, setNewCur] = useState({ code: '', symbol: '', name: '' });
+
+      function addCurrency(e) {
+        e.preventDefault();
+        const code = newCur.code.trim().toUpperCase();
+        const symbol = newCur.symbol.trim() || code;
+        if (!/^[A-Z]{2,5}$/.test(code)) { showToast('幣別代碼請輸入 2–5 個英文字母，例如 THB'); return; }
+        if (currencies.some((c) => c.code === code)) { showToast('已有相同代碼的幣別'); return; }
+        const name = `${newCur.name.trim() || code} (${code})`;
+        setCurrencies([...currencies, { code, symbol, name }]);
+        setNewCur({ code: '', symbol: '', name: '' });
+        showToast(`已新增幣別 ${code}`);
+      }
+
+      async function removeCurrency(c) {
+        if (currencies.length <= 1) { showToast('至少需保留一種幣別'); return; }
+        if ((ledgers || []).some((l) => (l.currency || 'TWD') === c.code)) { showToast('有帳本正在使用此幣別，無法刪除'); return; }
+        const ok = await askConfirm({ title: '刪除幣別', message: `確定刪除「${c.name}」嗎？`, confirmText: '刪除' });
+        if (!ok) return;
+        setCurrencies(currencies.filter((x) => x.code !== c.code));
+        showToast('已刪除幣別');
+      }
+
       async function changeCurrency(newCode) {
         if (!isOwner) return;
+        const newSymbol = (currencies.find((c) => c.code === newCode) || {}).symbol || newCode;
         const ok = await askConfirm({
           title: '變更帳本幣別',
           message: `確定將幣別改為 ${newCode} 嗎？\n提醒：原有交易金額不會自動進行匯率換算。`,
@@ -2568,12 +3113,12 @@
         });
         if (!ok) return;
         if (isDemoMode) {
-          onDemoUpdate?.('currency', { id: activeLedger.id, currency: newCode });
+          onDemoUpdate?.('currency', { id: activeLedger.id, currency: newCode, symbol: newSymbol });
           showToast(`幣別已變更為 ${newCode}`);
           return;
         }
         try {
-          await firebase.firestore().collection('ledgers').doc(activeLedger.id).update({ currency: newCode });
+          await firebase.firestore().collection('ledgers').doc(activeLedger.id).update({ currency: newCode, currency_symbol: newSymbol });
           showToast(`幣別已變更為 ${newCode}`);
         } catch (err) {
           showToast('變更幣別失敗：' + err.message);
@@ -2633,39 +3178,90 @@
         }
       }
 
+      function openAddMajor() {
+        setEditingCategory(null);
+        setCatSheet({ mode: 'addMajor' });
+        setEditCatForm({ type: catType, emoji: '📝', major: '', sub: '' });
+      }
+
+      function openAddSub(major, emoji) {
+        setEditingCategory(null);
+        setCatSheet({ mode: 'addSub', major });
+        setEditCatForm({ type: catType, emoji: emoji || '📝', major, sub: '' });
+      }
+
+      function closeCatSheet() {
+        setEditingCategory(null);
+        setCatSheet(null);
+      }
+
       async function addCategory(e) {
         e.preventDefault();
         if (!activeLedger) {
           showToast('請先選擇帳本');
           return;
         }
-        if (!catMajor.trim() || !catSub.trim()) {
-          showToast('請完整輸入大分類與子分類名稱');
+        const major = editCatForm.major.trim();
+        const sub = editCatForm.sub.trim();
+        if (!major || !sub) {
+          showToast('請輸入大分類與子分類名稱');
+          return;
+        }
+        if ((categories || []).some((c) => c.type === editCatForm.type && c.major === major && c.sub === sub)) {
+          showToast('已有相同的分類');
           return;
         }
         const maxOrder = orderedCats.reduce((max, item) => Math.max(max, Number(item.sort_order) || 0), orderedCats.length);
         const newCat = {
           ledger_id: activeLedger.id,
-          type: catType,
-          emoji: catEmoji.trim() || '📝',
-          major: catMajor.trim(),
-          sub: catSub.trim(),
+          type: editCatForm.type,
+          emoji: editCatForm.emoji.trim() || '📝',
+          major,
+          sub,
           sort_order: maxOrder + 1,
           is_archived: false,
         };
-        if (isDemoMode) {
-          onDemoUpdate?.('addCategory', { id: `demo_cat_${Date.now()}`, ...newCat });
-          setCatSub('');
-          showToast('已新增自訂分類');
-          return;
-        }
+        const keepOpen = catSheet?.mode === 'addSub';
         try {
-          await firebase.firestore().collection('categories').add(newCat);
-          setCatSub('');
-          showToast('已新增自訂分類');
+          if (isDemoMode) {
+            onDemoUpdate?.('addCategory', { id: `demo_cat_${Date.now()}`, ...newCat });
+          } else {
+            await firebase.firestore().collection('categories').add(newCat);
+          }
+          if (keepOpen) {
+            setEditCatForm((f) => ({ ...f, sub: '' }));
+            showToast(`已新增「${sub}」，可繼續新增下一個`);
+          } else {
+            setCatSheet(null);
+            showToast('已新增分類');
+          }
         } catch (err) {
           showToast('新增分類失敗：' + err.message);
         }
+      }
+
+      function canSwapCats(idA, idB) {
+        const list = orderedCatsRef.current;
+        const a = list.find((c) => c.id === idA);
+        const b = list.find((c) => c.id === idB);
+        return !!a && !!b && a.type === b.type && a.major === b.major;
+      }
+
+      function moveMajor(majorName, dir) {
+        const list = orderedCatsRef.current;
+        const typeItems = list.filter((c) => c.type === catType);
+        const order = [...new Set(typeItems.map((c) => c.major))];
+        const i = order.indexOf(majorName);
+        const j = i + dir;
+        if (i < 0 || j < 0 || j >= order.length) return;
+        [order[i], order[j]] = [order[j], order[i]];
+        const next = [
+          ...order.flatMap((m) => typeItems.filter((c) => c.major === m)),
+          ...list.filter((c) => c.type !== catType),
+        ];
+        setOrderedCats(next);
+        orderedCatsRef.current = next;
+        persistCategoryOrder(next);
       }
 
       function openEditCategoryModal(cat) {
@@ -2792,22 +3388,29 @@
         });
       }
 
-      function handleCatPointerDown(catId) {
+      function handleCatPointerDown(catId, e) {
         if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+        catPressStartRef.current = getEventPoint(e);
         longPressTimerRef.current = setTimeout(() => {
           setDraggingCatId(catId);
           if (navigator.vibrate) navigator.vibrate(25);
-        }, 1000);
+        }, 500);
       }
 
       function handleCatTouchMove(e) {
-        if (!draggingCatId) return;
+        if (!draggingCatId) {
+          if (longPressTimerRef.current && movedBeyond(e, catPressStartRef.current)) {
+            clearTimeout(longPressTimerRef.current);
+            longPressTimerRef.current = null;
+          }
+          return;
+        }
         if (e.cancelable) e.preventDefault();
         const touch = e.touches[0];
         const target = document.elementFromPoint(touch.clientX, touch.clientY);
         const chipEl = target?.closest('[data-cat-id]');
         const overId = chipEl?.getAttribute('data-cat-id');
-        if (overId && overId !== draggingCatId) {
+        if (overId && overId !== draggingCatId && canSwapCats(draggingCatId, overId)) {
           const fromIdx = orderedCatsRef.current.findIndex((c) => c.id === draggingCatId);
           const toIdx = orderedCatsRef.current.findIndex((c) => c.id === overId);
           moveCategoryItem(fromIdx, toIdx);
@@ -2820,6 +3423,8 @@
           longPressTimerRef.current = null;
         }
         if (draggingCatId) {
+          justDraggedRef.current = true;
+          setTimeout(() => { justDraggedRef.current = false; }, 350);
           setDraggingCatId(null);
           persistCategoryOrder(orderedCatsRef.current);
         }
@@ -2862,7 +3467,7 @@
             sub: cat.sub,
           });
           showToast(deleteTransactions ? '已刪除分類與相關帳目' : '已刪除分類並保留既有帳目');
-          return;
+          return true;
         }
         try {
           const db = firebase.firestore();
@@ -2882,6 +3487,7 @@
             }
           }
           showToast(deleteTransactions ? '已刪除分類與相關帳目' : '已刪除分類並保留既有帳目');
+          return true;
         } catch (err) {
           showToast('刪除失敗：' + err.message);
         }
@@ -3140,9 +3746,9 @@
       return (
         <div className="space-y-4 md:space-y-6 text-sm">
           {isDemoMode && (
-            <div className="p-4 rounded-2xl bg-latte-100 dark:bg-neutral-800 border border-latte-300 dark:border-neutral-600 flex flex-wrap items-center justify-between gap-3">
+            <div className={`${mobilePage ? 'hidden md:flex' : 'flex'} p-4 rounded-2xl bg-latte-100 dark:bg-neutral-800 border border-latte-300 dark:border-neutral-600 flex-wrap items-center justify-between gap-3`}>
               <div>
-                <div className="font-bold text-latte-900 dark:text-white text-xs sm:text-sm">目前為單機體驗模式（資料暫存於瀏覽器記憶體）</div>
+                <div className="font-bold text-latte-900 dark:text-white text-xs sm:text-sm">目前為免登入模式（資料暫存於瀏覽器記憶體）</div>
                 <div className="text-[11px] text-latte-600 dark:text-neutral-400 mt-0.5">連接 Firebase 雲端資料庫後，即可使用 Google 登入並與伴侶即時同步。</div>
               </div>
               <button
@@ -3156,7 +3762,7 @@
           )}
 
           {invitations.length > 0 && (
-            <div className="p-5 rounded-2xl bg-amber-50 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-700 space-y-3">
+            <div className={`${mobilePage ? 'hidden md:block' : ''} p-5 rounded-2xl bg-amber-50 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-700 space-y-3`}>
               <h3 className="font-bold text-base">收到共同帳本邀請</h3>
               {invitations.map((inv) => (
                 <div key={inv.id} className="flex flex-wrap items-center justify-between gap-3 bg-white/60 dark:bg-neutral-800/60 p-3 rounded-xl border border-amber-200/70 dark:border-amber-800/50">
@@ -3182,16 +3788,45 @@
             </div>
           )}
 
-          <div className="bg-white dark:bg-neutral-800 rounded-2xl border border-latte-200 dark:border-neutral-700 overflow-hidden">
+          {mobilePage === '' && (
+            <div className="md:hidden bg-white dark:bg-neutral-800 rounded-2xl border border-latte-200 dark:border-neutral-700 overflow-hidden divide-y divide-latte-100 dark:divide-neutral-700">
+              {SETTINGS_PAGES.map((pg) => (
+                <button
+                  key={pg.key}
+                  type="button"
+                  onClick={() => setMobilePage(pg.key)}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left active:bg-latte-50 dark:active:bg-neutral-700/60 transition"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className="relative w-10 h-10 rounded-xl bg-latte-100 dark:bg-neutral-700 flex items-center justify-center text-lg shrink-0">
+                      {pg.icon}
+                      {pg.key === 'ledgers' && invitations.length > 0 && (
+                        <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-white dark:border-neutral-800"></span>
+                      )}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-bold text-sm text-latte-900 dark:text-white">{pg.title}</span>
+                      <span className="block text-[11px] text-latte-500 dark:text-neutral-400 truncate">{pg.desc}</span>
+                    </span>
+                  </span>
+                  <Chevron dir="right" className="w-5 h-5 text-latte-400 shrink-0" />
+                </button>
+              ))}
+            </div>
+          )}
+          {mobilePage !== '' && (
             <button
               type="button"
-              onClick={() => toggleMobileSection('profile')}
-              className="md:hidden w-full p-4 flex items-center justify-between text-left font-bold text-base text-latte-900 dark:text-white"
+              onClick={() => setMobilePage('')}
+              className="md:hidden flex items-center gap-1 -mb-1 px-1 py-2 text-latte-700 dark:text-latte-200 font-bold text-base active:opacity-60"
             >
-              <span>個人資料與外觀設定</span>
-              <span className="text-xs text-latte-500">{mobileExpandedSection === 'profile' ? '▲' : '▼'}</span>
+              <Chevron dir="left" className="w-6 h-6" />
+              <span>{(SETTINGS_PAGES.find((pg) => pg.key === mobilePage) || {}).title}</span>
             </button>
-            <div className={`${mobileExpandedSection === 'profile' ? 'block' : 'hidden'} md:block px-5 pb-5 pt-1 md:pt-5 space-y-4`}>
+          )}
+
+          <div className={`${mobilePage === 'profile' ? 'block' : 'hidden'} md:block bg-white dark:bg-neutral-800 rounded-2xl border border-latte-200 dark:border-neutral-700 overflow-hidden`}>
+            <div className="px-5 pb-5 pt-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="hidden md:block font-bold text-base">個人資料與外觀設定</h3>
                 {!isStandalone && onInstallApp && (
@@ -3247,16 +3882,8 @@
             </div>
           </div>
 
-          <div className="bg-white dark:bg-neutral-800 rounded-2xl border border-latte-200 dark:border-neutral-700 overflow-hidden">
-            <button
-              type="button"
-              onClick={() => toggleMobileSection('ledgers')}
-              className="md:hidden w-full p-4 flex items-center justify-between text-left font-bold text-base text-latte-900 dark:text-white"
-            >
-              <span>帳本與情侶共同記帳管理</span>
-              <span className="text-xs text-latte-500">{mobileExpandedSection === 'ledgers' ? '▲' : '▼'}</span>
-            </button>
-            <div className={`${mobileExpandedSection === 'ledgers' ? 'block' : 'hidden'} md:block px-5 pb-5 pt-1 md:pt-5 space-y-4`}>
+          <div className={`${mobilePage === 'ledgers' ? 'block' : 'hidden'} md:block bg-white dark:bg-neutral-800 rounded-2xl border border-latte-200 dark:border-neutral-700 overflow-hidden`}>
+            <div className="px-5 pb-5 pt-5 space-y-4">
               <h3 className="hidden md:block font-bold text-base">帳本與情侶共同記帳管理</h3>
 
               {activeLedger && (
@@ -3266,31 +3893,40 @@
                       <div className="text-[11px] text-latte-500 dark:text-neutral-400">
                         目前檢視帳本（{activeLedger.type === 'couple' ? '共同帳本' : '個人帳本'}）
                       </div>
-                      <div className="font-bold text-base text-latte-900 dark:text-white flex items-center gap-2">
-                        <span>{activeLedger.name}</span>
-                        {isOwner && (
+                      <div className="font-bold text-base text-latte-900 dark:text-white">
+                        {isOwner ? (
                           <button
                             type="button"
                             onClick={() => updateLedgerName(activeLedger)}
-                            className="text-xs font-normal text-latte-600 dark:text-latte-300 hover:underline"
+                            className="text-left underline decoration-dotted decoration-latte-400 underline-offset-4 active:opacity-60"
                           >
-                            編輯名稱
+                            {activeLedger.name}
                           </button>
+                        ) : (
+                          <span>{activeLedger.name}</span>
                         )}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-latte-600 dark:text-neutral-300">幣別：</span>
-                      <select
+                      <CustomSelect
+                        title="選擇帳本幣別"
                         disabled={!isOwner}
                         value={activeLedger.currency || 'TWD'}
-                        onChange={(e) => changeCurrency(e.target.value)}
-                        className="p-1.5 rounded-lg border dark:bg-neutral-700 dark:border-neutral-600 text-xs font-semibold"
+                        onChange={changeCurrency}
+                        options={[
+                          ...(currencies.some((c) => c.code === (activeLedger.currency || 'TWD')) ? [] : [{ value: activeLedger.currency || 'TWD', label: activeLedger.currency || 'TWD' }]),
+                          ...currencies.map((c) => ({ value: c.code, label: c.name })),
+                        ]}
+                        className="px-2.5 py-1.5 rounded-lg border border-latte-300 dark:border-neutral-600 bg-white dark:bg-neutral-700 text-xs font-semibold min-w-[8.5rem]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setCurrencySheetOpen(true)}
+                        className="px-2.5 py-1.5 rounded-lg border border-latte-300 dark:border-neutral-600 text-xs font-semibold text-latte-700 dark:text-neutral-200 active:bg-latte-100 dark:active:bg-neutral-700"
                       >
-                        {CURRENCIES.map((c) => (
-                          <option key={c.code} value={c.code}>{c.name}</option>
-                        ))}
-                      </select>
+                        管理
+                      </button>
                     </div>
                   </div>
 
@@ -3371,9 +4007,17 @@
                   {activeLedgersList.map((l) => (
                     <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-latte-200 dark:border-neutral-700 bg-latte-50/50 dark:bg-neutral-800">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-xs sm:text-sm">
-                          {l.name}
-                        </span>
+                        {l.owner_id === user.uid ? (
+                          <button
+                            type="button"
+                            onClick={() => updateLedgerName(l)}
+                            className="font-semibold text-xs sm:text-sm text-left underline decoration-dotted decoration-latte-400 underline-offset-4 active:opacity-60"
+                          >
+                            {l.name}
+                          </button>
+                        ) : (
+                          <span className="font-semibold text-xs sm:text-sm">{l.name}</span>
+                        )}
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-latte-200/70 dark:bg-neutral-700 text-latte-700 dark:text-neutral-300">
                           {l.type === 'couple' ? '共同' : '個人'}
                         </span>
@@ -3388,7 +4032,7 @@
                           <button
                             type="button"
                             onClick={() => setActiveLedgerId(l.id)}
-                            className="px-2.5 py-1 rounded-lg bg-latte-600 text-white font-medium"
+                            className="px-3 py-1.5 rounded-lg bg-latte-600 text-white font-medium"
                           >
                             切換
                           </button>
@@ -3398,14 +4042,14 @@
                             <button
                               type="button"
                               onClick={() => toggleArchiveLedger(l, true)}
-                              className="px-2.5 py-1 rounded-lg border border-latte-300 dark:border-neutral-600 text-latte-700 dark:text-neutral-300"
+                              className="px-3 py-1.5 rounded-lg border border-latte-300 dark:border-neutral-600 text-latte-700 dark:text-neutral-300"
                             >
                               封存
                             </button>
                             <button
                               type="button"
                               onClick={() => permanentlyDeleteLedger(l)}
-                              className="px-2.5 py-1 rounded-lg border border-rose-300 text-rose-600"
+                              className="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-600"
                             >
                               刪除
                             </button>
@@ -3428,14 +4072,14 @@
                               <button
                                 type="button"
                                 onClick={() => toggleArchiveLedger(l, false)}
-                                className="px-2.5 py-1 rounded-lg bg-latte-200 dark:bg-neutral-700 font-medium"
+                                className="px-3 py-1.5 rounded-lg bg-latte-200 dark:bg-neutral-700 font-medium"
                               >
                                 解除封存
                               </button>
                               <button
                                 type="button"
                                 onClick={() => permanentlyDeleteLedger(l)}
-                                className="px-2.5 py-1 rounded-lg border border-rose-300 text-rose-600"
+                                className="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-600"
                               >
                                 永久刪除
                               </button>
@@ -3450,184 +4094,267 @@
             </div>
           </div>
 
-          <div className="bg-white dark:bg-neutral-800 rounded-2xl border border-latte-200 dark:border-neutral-700 overflow-hidden">
-            <button
-              type="button"
-              onClick={() => toggleMobileSection('categories')}
-              className="md:hidden w-full p-4 flex items-center justify-between text-left font-bold text-base text-latte-900 dark:text-white"
-            >
-              <span>自訂收支分類（目前帳本）</span>
-              <span className="text-xs text-latte-500">{mobileExpandedSection === 'categories' ? '▲' : '▼'}</span>
-            </button>
-            <div className={`${mobileExpandedSection === 'categories' ? 'block' : 'hidden'} md:block px-5 pb-5 pt-1 md:pt-5 space-y-4`}>
+          <div className={`${mobilePage === 'categories' ? 'block' : 'hidden'} md:block bg-white dark:bg-neutral-800 rounded-2xl border border-latte-200 dark:border-neutral-700 overflow-hidden`}>
+            <div className="px-5 pb-5 pt-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="hidden md:block font-bold text-base">自訂收支分類（目前帳本）</h3>
-                <span className="text-[11px] text-latte-500 dark:text-neutral-400">長按拖曳可調整順序・點擊可編輯</span>
+                <span className="text-[11px] text-latte-500 dark:text-neutral-400">點分類可編輯・長按可拖曳排序</span>
               </div>
-              <form onSubmit={addCategory} className="flex flex-wrap gap-2">
-                <select
-                  value={catType}
-                  onChange={(e) => setCatType(e.target.value)}
-                  className="p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-xs"
-                >
-                  <option value="expense">支出</option>
-                  <option value="income">收入</option>
-                </select>
-                <input
-                  type="text"
-                  placeholder="Emoji"
-                  value={catEmoji}
-                  onChange={(e) => setCatEmoji(e.target.value)}
-                  className="w-16 text-center p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="大分類名稱"
-                  value={catMajor}
-                  onChange={(e) => setCatMajor(e.target.value)}
-                  className="flex-1 min-w-[100px] p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="子分類名稱"
-                  value={catSub}
-                  onChange={(e) => setCatSub(e.target.value)}
-                  className="flex-1 min-w-[100px] p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-xs"
-                />
-                <button type="submit" className="px-4 py-2.5 rounded-xl bg-latte-600 text-white font-semibold text-xs">新增分類</button>
-              </form>
-              <div
-                onTouchMove={handleCatTouchMove}
-                onTouchEnd={handleCatPointerUp}
-                onMouseUp={handleCatPointerUp}
-                className="flex flex-wrap gap-2 pt-2 select-none"
+
+              <div className="grid grid-cols-2 bg-latte-100 dark:bg-neutral-700 p-1 rounded-xl">
+                {[
+                  { id: 'expense', label: '支出分類', active: 'bg-rose-600 text-white' },
+                  { id: 'income', label: '收入分類', active: 'bg-emerald-600 text-white' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setCatType(t.id)}
+                    className={`py-2 rounded-lg text-sm font-bold transition ${catType === t.id ? t.active + ' shadow-xs' : 'text-latte-700 dark:text-neutral-300'}`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {(() => {
+                const typeItems = orderedCats.filter((c) => c.type === catType);
+                const groups = [...new Set(typeItems.map((c) => c.major))].map((m) => ({
+                  major: m,
+                  items: typeItems.filter((c) => c.major === m),
+                }));
+                return (
+                  <div
+                    onTouchMove={handleCatTouchMove}
+                    onTouchEnd={handleCatPointerUp}
+                    onTouchCancel={handleCatPointerUp}
+                    onMouseUp={handleCatPointerUp}
+                    className="space-y-3 select-none"
+                  >
+                    {groups.length === 0 && (
+                      <EmptyState mood="wow" title={`還沒有${catType === 'expense' ? '支出' : '收入'}分類`} hint="點下方按鈕新增第一個大分類" className="py-4" />
+                    )}
+                    {groups.map((g, gi) => (
+                      <div key={g.major} className="rounded-2xl border border-latte-200/80 dark:border-neutral-700 bg-latte-50/60 dark:bg-neutral-900/30 p-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="w-9 h-9 rounded-xl bg-white dark:bg-neutral-700 border border-latte-200/70 dark:border-neutral-600 flex items-center justify-center text-lg shrink-0">
+                              {g.items[0]?.emoji || '📝'}
+                            </span>
+                            <span className="font-bold text-sm text-latte-900 dark:text-white truncate">{g.major}</span>
+                            <span className="text-[11px] text-latte-500 dark:text-neutral-400 shrink-0">{g.items.length} 項</span>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              aria-label="大分類上移"
+                              disabled={gi === 0}
+                              onClick={() => moveMajor(g.major, -1)}
+                              className="w-9 h-9 rounded-xl bg-white dark:bg-neutral-700 border border-latte-200/70 dark:border-neutral-600 text-latte-600 dark:text-neutral-300 flex items-center justify-center active:bg-latte-100 disabled:opacity-30"
+                            >
+                              <Chevron dir="up" className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="大分類下移"
+                              disabled={gi === groups.length - 1}
+                              onClick={() => moveMajor(g.major, 1)}
+                              className="w-9 h-9 rounded-xl bg-white dark:bg-neutral-700 border border-latte-200/70 dark:border-neutral-600 text-latte-600 dark:text-neutral-300 flex items-center justify-center active:bg-latte-100 disabled:opacity-30"
+                            >
+                              <Chevron dir="down" className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          {g.items.map((c) => {
+                            const isDragging = draggingCatId === c.id;
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                data-cat-id={c.id}
+                                onTouchStart={(e) => handleCatPointerDown(c.id, e)}
+                                onMouseDown={(e) => handleCatPointerDown(c.id, e)}
+                                onMouseEnter={() => {
+                                  if (draggingCatId && draggingCatId !== c.id && canSwapCats(draggingCatId, c.id)) {
+                                    const fromIdx = orderedCatsRef.current.findIndex((item) => item.id === draggingCatId);
+                                    const toIdx = orderedCatsRef.current.findIndex((item) => item.id === c.id);
+                                    moveCategoryItem(fromIdx, toIdx);
+                                  }
+                                }}
+                                onClick={() => {
+                                  if (!draggingCatId && !justDraggedRef.current) openEditCategoryModal(c);
+                                }}
+                                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-grab active:cursor-grabbing ${
+                                  isDragging
+                                    ? 'scale-105 bg-latte-200 dark:bg-neutral-600 border-latte-600 shadow-md z-10'
+                                    : 'bg-white dark:bg-neutral-700 border-latte-200 dark:border-neutral-600 text-latte-800 dark:text-neutral-100 active:bg-latte-100'
+                                }`}
+                              >
+                                <span className="text-base leading-none">{c.emoji || '📝'}</span>
+                                <span>{c.sub}</span>
+                              </button>
+                            );
+                          })}
+                          <button
+                            type="button"
+                            onClick={() => openAddSub(g.major, g.items[0]?.emoji)}
+                            className="px-3 py-2 rounded-xl text-xs font-semibold border border-dashed border-latte-400 dark:border-neutral-500 text-latte-600 dark:text-neutral-300 active:bg-latte-100 dark:active:bg-neutral-700"
+                          >
+                            ＋ 子分類
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
+              <button
+                type="button"
+                onClick={openAddMajor}
+                className="w-full py-3 rounded-2xl border-2 border-dashed border-latte-300 dark:border-neutral-600 text-latte-700 dark:text-neutral-200 font-semibold text-sm active:bg-latte-100 dark:active:bg-neutral-700 transition"
               >
-                {orderedCats.map((c) => {
-                  const isDragging = draggingCatId === c.id;
-                  return (
-                    <div
-                      key={c.id}
-                      data-cat-id={c.id}
-                      onTouchStart={() => handleCatPointerDown(c.id)}
-                      onMouseDown={() => handleCatPointerDown(c.id)}
-                      onMouseEnter={() => {
-                        if (draggingCatId && draggingCatId !== c.id) {
-                          const fromIdx = orderedCatsRef.current.findIndex((item) => item.id === draggingCatId);
-                          const toIdx = orderedCatsRef.current.findIndex((item) => item.id === c.id);
-                          moveCategoryItem(fromIdx, toIdx);
-                        }
-                      }}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs border transition cursor-grab active:cursor-grabbing ${
-                        isDragging
-                          ? 'scale-105 bg-latte-200 dark:bg-neutral-600 border-latte-600 shadow-md z-10'
-                          : 'bg-latte-50 dark:bg-neutral-700/50 border-latte-200 dark:border-neutral-600'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!draggingCatId) openEditCategoryModal(c);
-                        }}
-                        className="flex items-center gap-1 text-left hover:text-latte-700 dark:hover:text-white cursor-pointer"
-                        title="點一下編輯類別"
-                      >
-                        <span>{c.emoji || '📝'} {c.type === 'income' ? '收' : '支'} | {c.major} / {c.sub}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteCategory(c);
-                        }}
-                        className="text-rose-500 hover:font-bold ml-1 px-1"
-                        title="刪除此分類"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
+                ＋ 新增{catType === 'expense' ? '支出' : '收入'}大分類
+              </button>
             </div>
           </div>
 
-          {editingCategory && (
-            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-              <form onSubmit={saveEditedCategory} className="bg-white dark:bg-neutral-800 rounded-2xl max-w-sm w-full p-5 shadow-xl border border-latte-200 dark:border-neutral-700 space-y-4">
+          {currencySheetOpen && (
+            <div
+              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end md:items-center justify-center md:p-4 overscroll-contain fade-enter"
+              onClick={(e) => { if (e.target === e.currentTarget) setCurrencySheetOpen(false); }}
+            >
+              <div className="sheet-enter sheet-pad bg-white dark:bg-neutral-800 rounded-t-3xl md:rounded-2xl w-full max-w-md p-5 shadow-xl border border-latte-200 dark:border-neutral-700 space-y-4 max-h-[92dvh] overflow-y-auto">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-base text-latte-900 dark:text-white">編輯分類</h4>
-                  <button type="button" onClick={() => setEditingCategory(null)} className="text-neutral-400 hover:text-neutral-600">✕</button>
+                  <h4 className="font-bold text-base text-latte-900 dark:text-white">管理幣別</h4>
+                  <button type="button" onClick={() => setCurrencySheetOpen(false)} className="w-9 h-9 rounded-full bg-latte-100 dark:bg-neutral-700 text-neutral-500 flex items-center justify-center">✕</button>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="block text-[11px] font-medium mb-1">類型</label>
-                    <select
-                      value={editCatForm.type}
-                      onChange={(e) => setEditCatForm({ ...editCatForm, type: e.target.value })}
-                      className="w-full p-2 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-xs"
-                    >
-                      <option value="expense">支出</option>
-                      <option value="income">收入</option>
-                    </select>
+                <div className="space-y-1.5">
+                  {currencies.map((c) => {
+                    const inUse = (ledgers || []).some((l) => (l.currency || 'TWD') === c.code);
+                    return (
+                      <div key={c.code} className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-latte-50 dark:bg-neutral-700/60 border border-latte-200/70 dark:border-neutral-600">
+                        <div className="min-w-0 text-sm font-semibold text-latte-800 dark:text-neutral-100 truncate">
+                          <span className="inline-block w-12 text-latte-500 dark:text-neutral-400">{c.symbol}</span>{c.name}
+                        </div>
+                        {inUse ? (
+                          <span className="text-[11px] text-latte-500 dark:text-neutral-400 shrink-0">使用中</span>
+                        ) : (
+                          <button type="button" onClick={() => removeCurrency(c)} className="px-2.5 py-1 rounded-lg border border-rose-300 text-rose-600 text-xs font-semibold shrink-0">刪除</button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <form onSubmit={addCurrency} className="space-y-2 pt-3 border-t border-latte-100 dark:border-neutral-700">
+                  <div className="text-xs font-semibold text-latte-700 dark:text-neutral-200">新增幣別</div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <input value={newCur.code} onChange={(e) => setNewCur({ ...newCur, code: e.target.value })} placeholder="代碼 THB" maxLength={5} className="p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-sm uppercase" />
+                    <input value={newCur.symbol} onChange={(e) => setNewCur({ ...newCur, symbol: e.target.value })} placeholder="符號 ฿" maxLength={5} className="p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-sm" />
+                    <input value={newCur.name} onChange={(e) => setNewCur({ ...newCur, name: e.target.value })} placeholder="名稱 泰銖" className="p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-sm" />
                   </div>
-                  <div className="col-span-2">
-                    <label className="block text-[11px] font-medium mb-1">圖示 Emoji</label>
-                    <input
-                      type="text"
-                      value={editCatForm.emoji}
-                      onChange={(e) => setEditCatForm({ ...editCatForm, emoji: e.target.value })}
-                      className="w-full p-2 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-sm text-center"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium mb-1">大分類名稱</label>
-                  <input
-                    type="text"
-                    value={editCatForm.major}
-                    onChange={(e) => setEditCatForm({ ...editCatForm, major: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium mb-1">子分類名稱</label>
-                  <input
-                    type="text"
-                    value={editCatForm.sub}
-                    onChange={(e) => setEditCatForm({ ...editCatForm, sub: e.target.value })}
-                    className="w-full p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-xs"
-                  />
-                </div>
-                <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setEditingCategory(null)}
-                    className="px-4 py-2 rounded-xl bg-latte-100 dark:bg-neutral-700 text-xs font-semibold"
-                  >
-                    取消
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-latte-600 hover:bg-latte-700 text-white text-xs font-semibold"
-                  >
-                    儲存變更
-                  </button>
-                </div>
-              </form>
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-latte-600 hover:bg-latte-700 text-white text-sm font-semibold">新增</button>
+                </form>
+              </div>
             </div>
           )}
 
-          <div className="bg-white dark:bg-neutral-800 rounded-2xl border border-latte-200 dark:border-neutral-700 overflow-hidden">
-            <button
-              type="button"
-              onClick={() => toggleMobileSection('payment')}
-              className="md:hidden w-full p-4 flex items-center justify-between text-left font-bold text-base text-latte-900 dark:text-white"
-            >
-              <span>付款方式管理（目前帳本）</span>
-              <span className="text-xs text-latte-500">{mobileExpandedSection === 'payment' ? '▲' : '▼'}</span>
-            </button>
-            <div className={`${mobileExpandedSection === 'payment' ? 'block' : 'hidden'} md:block px-5 pb-5 pt-1 md:pt-5 space-y-4`}>
+          {(editingCategory || catSheet) && (() => {
+            const isEdit = !!editingCategory;
+            const isAddSub = !isEdit && catSheet?.mode === 'addSub';
+            const title = isEdit ? '編輯分類' : isAddSub ? '新增子分類' : '新增大分類';
+            return (
+              <div
+                className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end md:items-center justify-center md:p-4 overscroll-contain fade-enter"
+                onClick={(e) => { if (e.target === e.currentTarget) closeCatSheet(); }}
+              >
+                <form
+                  onSubmit={isEdit ? saveEditedCategory : addCategory}
+                  className="sheet-enter sheet-pad bg-white dark:bg-neutral-800 rounded-t-3xl md:rounded-2xl w-full max-w-md p-5 shadow-xl border border-latte-200 dark:border-neutral-700 space-y-4 max-h-[92dvh] overflow-y-auto"
+                >
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-bold text-base text-latte-900 dark:text-white">
+                      {title}
+                      {isAddSub && <span className="ml-2 text-xs font-semibold text-latte-500 dark:text-neutral-400">{editCatForm.major}</span>}
+                    </h4>
+                    <button type="button" onClick={closeCatSheet} className="w-9 h-9 rounded-full bg-latte-100 dark:bg-neutral-700 text-neutral-500 flex items-center justify-center">✕</button>
+                  </div>
+
+                  {!isAddSub && (
+                    <div className="grid grid-cols-2 bg-latte-100 dark:bg-neutral-700 p-1 rounded-xl">
+                      {[
+                        { id: 'expense', label: '支出', active: 'bg-rose-600 text-white' },
+                        { id: 'income', label: '收入', active: 'bg-emerald-600 text-white' },
+                      ].map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setEditCatForm({ ...editCatForm, type: t.id })}
+                          className={`py-2 rounded-lg text-sm font-bold transition ${editCatForm.type === t.id ? t.active + ' shadow-xs' : 'text-latte-700 dark:text-neutral-300'}`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <EmojiPicker value={editCatForm.emoji} onChange={(em) => setEditCatForm({ ...editCatForm, emoji: em })} />
+
+                  {!isAddSub && (
+                    <div>
+                      <label className="block text-[11px] font-medium mb-1 text-latte-600 dark:text-neutral-300">大分類名稱</label>
+                      <input
+                        type="text"
+                        value={editCatForm.major}
+                        onChange={(e) => setEditCatForm({ ...editCatForm, major: e.target.value })}
+                        placeholder="例如：吃吃喝喝"
+                        className="w-full p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-sm"
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <label className="block text-[11px] font-medium mb-1 text-latte-600 dark:text-neutral-300">
+                      {!isEdit && !isAddSub ? '第一個子分類名稱' : '子分類名稱'}
+                    </label>
+                    <input
+                      type="text"
+                      autoFocus={isAddSub}
+                      value={editCatForm.sub}
+                      onChange={(e) => setEditCatForm({ ...editCatForm, sub: e.target.value })}
+                      placeholder="例如：早餐"
+                      className="w-full p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-sm"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    {isEdit && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const done = await deleteCategory(editingCategory);
+                          if (done) closeCatSheet();
+                        }}
+                        className="px-4 py-2.5 rounded-xl border border-rose-300 text-rose-600 text-sm font-semibold mr-auto"
+                      >
+                        刪除
+                      </button>
+                    )}
+                    <button type="button" onClick={closeCatSheet} className={`${isEdit ? '' : 'ml-auto '}px-4 py-2.5 rounded-xl bg-latte-100 dark:bg-neutral-700 text-sm font-semibold`}>
+                      {isAddSub ? '完成' : '取消'}
+                    </button>
+                    <button type="submit" className="px-5 py-2.5 rounded-xl bg-latte-600 hover:bg-latte-700 text-white text-sm font-semibold">
+                      {isEdit ? '儲存變更' : '新增'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            );
+          })()}
+
+          <div className={`${mobilePage === 'payment' ? 'block' : 'hidden'} md:block bg-white dark:bg-neutral-800 rounded-2xl border border-latte-200 dark:border-neutral-700 overflow-hidden`}>
+            <div className="px-5 pb-5 pt-5 space-y-4">
               <h3 className="hidden md:block font-bold text-base">付款方式管理（目前帳本）</h3>
               <form onSubmit={addPaymentMethod} className="flex gap-2">
                 <input
@@ -3643,7 +4370,7 @@
                 {paymentMethods.map((pm) => (
                   <div key={pm.id} className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs border ${!pm.is_active ? 'opacity-50' : ''}`}>
                     <span>{pm.name}</span>
-                    <button type="button" onClick={() => togglePaymentMethodActive(pm)} className="text-xs text-latte-500 hover:underline">
+                    <button type="button" onClick={() => togglePaymentMethodActive(pm)} className="text-xs text-latte-500 hover:underline px-1.5 py-1">
                       {pm.is_active ? '停用' : '啟用'}
                     </button>
                   </div>
@@ -3652,16 +4379,8 @@
             </div>
           </div>
 
-          <div className="bg-white dark:bg-neutral-800 rounded-2xl border border-latte-200 dark:border-neutral-700 overflow-hidden">
-            <button
-              type="button"
-              onClick={() => toggleMobileSection('export')}
-              className="md:hidden w-full p-4 flex items-center justify-between text-left font-bold text-base text-latte-900 dark:text-white"
-            >
-              <span>資料匯出與備份還原</span>
-              <span className="text-xs text-latte-500">{mobileExpandedSection === 'export' ? '▲' : '▼'}</span>
-            </button>
-            <div className={`${mobileExpandedSection === 'export' ? 'block' : 'hidden'} md:block px-5 pb-5 pt-1 md:pt-5 space-y-4`}>
+          <div className={`${mobilePage === 'export' ? 'block' : 'hidden'} md:block bg-white dark:bg-neutral-800 rounded-2xl border border-latte-200 dark:border-neutral-700 overflow-hidden`}>
+            <div className="px-5 pb-5 pt-5 space-y-4">
               <div>
                 <h3 className="hidden md:block font-bold text-base">資料匯出與備份還原</h3>
                 <p className="text-xs text-latte-500 dark:text-neutral-400 mt-0.5">支援 Excel 相容 CSV 報表匯出入，以及完整帳本 JSON 備份與還原</p>
@@ -3716,11 +4435,32 @@
           <button
             type="button"
             onClick={() => (isDemoMode ? onExitDemo?.() : firebase.auth().signOut())}
-            className="md:hidden w-full py-3 rounded-xl border border-rose-300 text-rose-600 font-semibold"
+            className={`${mobilePage ? 'hidden ' : ''}md:hidden w-full py-3 rounded-xl border border-rose-300 text-rose-600 font-semibold`}
           >
             {isDemoMode ? '返回登入 / 雲端設定頁' : '登出帳號'}
           </button>
         </div>
+      );
+    }
+
+    function NavTab({ active, label, onClick, badge, children }) {
+      return (
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={label}
+          aria-current={active ? 'page' : undefined}
+          className={`relative flex-1 h-full flex flex-col items-center justify-center gap-1 transition touch-manipulation ${
+            active ? 'text-latte-700 dark:text-latte-200' : 'text-neutral-400 dark:text-neutral-500'
+          }`}
+        >
+          {active && <span className="absolute top-0 w-8 h-1 rounded-b-full bg-latte-600 dark:bg-latte-300"></span>}
+          <span className="relative">
+            {children}
+            {badge && <span className="absolute -top-0.5 -right-1.5 w-2.5 h-2.5 rounded-full bg-red-500 border-2 border-white dark:border-neutral-900"></span>}
+          </span>
+          <span className={`text-[10px] leading-none ${active ? 'font-bold' : 'font-medium'}`}>{label}</span>
+        </button>
       );
     }
 
@@ -3933,6 +4673,15 @@
       const [demoBudgetsMap, setDemoBudgetsMap] = useState({});
 
       const [activeTab, setActiveTab] = useState('home');
+      const [currencies, setCurrencies] = useState(() => {
+        try {
+          const saved = JSON.parse(safeStorage.get('currencies', 'null'));
+          if (Array.isArray(saved) && saved.length > 0) return saved;
+        } catch (e) {}
+        return CURRENCIES;
+      });
+      useEffect(() => { safeStorage.set('currencies', JSON.stringify(currencies)); }, [currencies]);
+      const [settingsPage, setSettingsPage] = useState('');
       const [selectedMonth, setSelectedMonth] = useState(() => getYearMonthStr());
       const [customDateRange, setCustomDateRange] = useState({ enabled: false, start: '', end: '' });
 
@@ -3946,7 +4695,7 @@
         setCategories(demoSeed.demoCategories);
         setPaymentMethods(demoSeed.demoPaymentMethods);
         setBudgetDoc({ total: 15000, majors: { '吃吃喝喝': 8000 }, subs: {} });
-        showToast('已進入單機體驗模式，所有功能皆可直接操作');
+        showToast('已進入免登入模式，所有功能皆可直接操作');
       }
 
       function exitDemoMode() {
@@ -3978,9 +4727,19 @@
       const [txModalOpen, setTxModalOpen] = useState(false);
       const [editingTx, setEditingTx] = useState(null);
 
+      useEffect(() => {
+        if (activeTab !== 'settings') setSettingsPage('');
+      }, [activeTab]);
+
+      // 開啟記帳面板 / 對話框時鎖住背景捲動
+      useEffect(() => {
+        document.body.style.overflow = (txModalOpen || dialogState) ? 'hidden' : '';
+        return () => { document.body.style.overflow = ''; };
+      }, [txModalOpen, dialogState]);
+
       // 行動版瀏覽器與 PWA 返回鍵支援：使用 hash + 多層歷史紀錄緩衝，防止按下返回鍵直接跳回手機主頁
-      const navStateRef = useRef({ txModalOpen: false, dialogState: null, configModalOpen: false, activeTab: 'home' });
-      navStateRef.current = { txModalOpen, dialogState, configModalOpen, activeTab };
+      const navStateRef = useRef({ txModalOpen: false, dialogState: null, configModalOpen: false, activeTab: 'home', settingsPage: '' });
+      navStateRef.current = { txModalOpen, dialogState, configModalOpen, activeTab, settingsPage };
 
       useEffect(() => {
         const pushGuardEntries = () => {
@@ -4013,6 +4772,11 @@
           }
           if (cur.configModalOpen) {
             setConfigModalOpen(false);
+            pushGuardEntries();
+            return;
+          }
+          if (cur.activeTab === 'settings' && cur.settingsPage) {
+            setSettingsPage('');
             pushGuardEntries();
             return;
           }
@@ -4084,9 +4848,10 @@
 
       const activeLedger = useMemo(() => ledgers.find((l) => l.id === activeLedgerId), [ledgers, activeLedgerId]);
       const currencySymbol = useMemo(() => {
-        const found = CURRENCIES.find((c) => c.code === (activeLedger?.currency || 'TWD'));
-        return found ? found.symbol : 'NT$';
-      }, [activeLedger]);
+        const code = activeLedger?.currency || 'TWD';
+        const found = currencies.find((c) => c.code === code) || CURRENCIES.find((c) => c.code === code);
+        return found ? found.symbol : (activeLedger?.currency_symbol || code);
+      }, [activeLedger, currencies]);
 
       useEffect(() => {
         if (!activeLedgerId || !fbReady || isDemoMode) return;
@@ -4222,10 +4987,12 @@
                 <button
                   type="button"
                   onClick={() => setConfigModalOpen(true)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-neutral-800 border border-latte-200 dark:border-neutral-700 text-latte-700 dark:text-neutral-300 hover:bg-latte-100 dark:hover:bg-neutral-700 transition flex items-center gap-1.5"
+                  title={fbReady ? '雲端已連線' : '雲端連線設定'}
+                  aria-label="雲端連線設定"
+                  className="relative w-9 h-9 rounded-xl text-sm bg-white dark:bg-neutral-800 border border-latte-200 dark:border-neutral-700 hover:bg-latte-100 dark:hover:bg-neutral-700 transition flex items-center justify-center"
                 >
-                  <span className={`w-2 h-2 rounded-full ${fbReady ? 'bg-emerald-500' : 'bg-amber-400'}`}></span>
-                  {fbReady ? '雲端已連線' : '雲端連線設定'}
+                  ⚙️
+                  <span className={`absolute top-1 right-1 w-2 h-2 rounded-full ${fbReady ? 'bg-emerald-500' : 'bg-amber-400'}`}></span>
                 </button>
                 <button
                   type="button"
@@ -4233,9 +5000,9 @@
                     const order = ['light', 'dark', 'system'];
                     setTheme(order[(order.indexOf(theme) + 1) % order.length]);
                   }}
-                  className="px-2.5 py-1.5 rounded-xl text-xs bg-white dark:bg-neutral-800 border border-latte-200 dark:border-neutral-700 text-latte-600 dark:text-neutral-300"
+                  className="w-9 h-9 flex items-center justify-center rounded-xl text-sm bg-white dark:bg-neutral-800 border border-latte-200 dark:border-neutral-700"
                 >
-                  {theme === 'light' ? '淺色' : theme === 'dark' ? '深色' : '自動'}
+                  {theme === 'light' ? '☀️' : theme === 'dark' ? '🌙' : '🌓'}
                 </button>
               </div>
             </header>
@@ -4243,8 +5010,8 @@
             <main className="max-w-md w-full mx-auto my-auto py-6">
               <div className="bg-white dark:bg-neutral-800 rounded-3xl shadow-xl p-7 sm:p-8 border border-latte-200 dark:border-neutral-700 space-y-6">
                 <div className="text-center space-y-2">
-                  <div className="w-16 h-16 mx-auto rounded-2xl bg-latte-100 dark:bg-neutral-700 border border-latte-200 dark:border-neutral-600 flex items-center justify-center text-2xl font-bold text-latte-700 dark:text-latte-200 shadow-xs">
-                    記
+                  <div className="mx-auto w-28 h-28 rounded-full bg-latte-100/80 dark:bg-neutral-700 flex items-center justify-center">
+                    <Mascot mood="happy" className="w-24 h-24" />
                   </div>
                   <h1 className="text-2xl font-bold text-latte-900 dark:text-white pt-1">個人與情侶共同記帳</h1>
                   <p className="text-sm text-latte-600 dark:text-neutral-400 leading-relaxed">
@@ -4272,7 +5039,7 @@
                     onClick={enterDemoMode}
                     className="w-full py-3 px-5 rounded-2xl bg-latte-100 hover:bg-latte-200/80 dark:bg-neutral-700 dark:hover:bg-neutral-600 text-latte-800 dark:text-neutral-100 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 border border-latte-200 dark:border-neutral-600"
                   >
-                    <span>免登入直接進入體驗模式</span>
+                    <span>免登入模式</span>
                   </button>
                 </div>
               </div>
@@ -4353,9 +5120,9 @@
       ];
 
       return (
-        <div className="min-h-screen flex flex-col md:flex-row pb-28 md:pb-0">
+        <div className="min-h-screen flex flex-col md:flex-row pb-32 md:pb-0">
           {toastMsg && (
-            <div className="fixed top-4 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-4 z-[999] px-5 py-3 rounded-2xl bg-latte-800 text-white text-sm font-semibold shadow-2xl border border-latte-600/50 pointer-events-none">
+            <div style={{ top: 'max(1rem, env(safe-area-inset-top))' }} className="fade-enter fixed left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-4 z-[999] px-5 py-3 rounded-2xl bg-latte-800 text-white text-sm font-semibold shadow-2xl border border-latte-600/50 pointer-events-none">
               {toastMsg}
             </div>
           )}
@@ -4369,21 +5136,18 @@
             }}
           />
 
-          <aside className="hidden md:flex md:w-68 md:flex-col bg-latte-100/80 dark:bg-neutral-800/90 border-r border-latte-200/80 dark:border-neutral-700/80 p-5 justify-between shrink-0 shadow-xs">
+          <aside className="hidden md:flex md:w-[17rem] md:min-w-[17rem] md:max-w-[17rem] md:flex-col md:sticky md:top-0 md:h-[100dvh] md:self-start md:overflow-y-auto md:overflow-x-hidden bg-latte-100/80 dark:bg-neutral-800/90 border-r border-latte-200/80 dark:border-neutral-700/80 p-5 justify-between shrink-0 shadow-xs">
             <div className="space-y-5">
               <div>
                 <div className="text-[11px] font-medium text-latte-500 dark:text-neutral-400 mb-1.5 uppercase tracking-wider px-1">目前使用帳本</div>
-                <select
+                <CustomSelect
+                  title="切換帳本"
                   value={activeLedgerId}
-                  onChange={(e) => setActiveLedgerId(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-white dark:bg-neutral-700/80 border border-latte-200 dark:border-neutral-600 font-semibold text-sm shadow-2xs focus:outline-none focus:ring-2 focus:ring-latte-500"
-                >
-                  {activeLedgers.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name} ({l.currency})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setActiveLedgerId}
+                  placeholder="尚無啟用中的帳本"
+                  options={activeLedgers.map((l) => ({ value: l.id, label: `${l.name} (${l.currency})` }))}
+                  className="w-full p-2.5 rounded-xl bg-white dark:bg-neutral-700/80 border border-latte-200 dark:border-neutral-600 font-semibold text-sm shadow-2xs"
+                />
               </div>
 
               <nav className="space-y-1.5 px-1">
@@ -4418,18 +5182,14 @@
           </aside>
 
           <header className="md:hidden sticky top-0 z-20 bg-latte-50/95 dark:bg-neutral-900/95 backdrop-blur-md border-b border-latte-200/70 dark:border-neutral-800 px-3 py-2.5 flex items-center justify-center shadow-2xs">
-            <select
+            <CustomSelect
+              title="切換帳本"
               value={activeLedgerId}
-              onChange={(e) => setActiveLedgerId(e.target.value)}
+              onChange={setActiveLedgerId}
+              placeholder="尚無啟用中的帳本"
+              options={activeLedgers.map((l) => ({ value: l.id, label: `${l.name} (${l.currency})` }))}
               className="w-auto min-w-[170px] max-w-[240px] px-3 py-1.5 rounded-xl bg-white dark:bg-neutral-800 border border-latte-300/80 dark:border-neutral-700 font-semibold text-xs shadow-2xs"
-            >
-              {activeLedgers.length === 0 && <option value="">尚無啟用中的帳本</option>}
-              {activeLedgers.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name} ({l.currency})
-                </option>
-              ))}
-            </select>
+            />
           </header>
 
           <main className="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 md:p-8 space-y-5">
@@ -4447,6 +5207,7 @@
               </div>
             ) : null}
 
+            <div key={activeTab} className="tab-enter space-y-5">
             {activeTab === 'home' && activeLedger && (
               <HomeView
                 activeLedger={activeLedger}
@@ -4518,7 +5279,11 @@
 
             {activeTab === 'settings' && (
               <SettingsView
+                currencies={currencies}
+                setCurrencies={setCurrencies}
                 isDemoMode={isDemoMode}
+                mobilePage={settingsPage}
+                setMobilePage={setSettingsPage}
                 onOpenConfigModal={() => {
                   exitDemoMode();
                   setConfigModalOpen(true);
@@ -4550,7 +5315,7 @@
                   } else if (action === 'ledgerName') {
                     setLedgers((prev) => prev.map((l) => (l.id === payload.id ? { ...l, name: payload.name } : l)));
                   } else if (action === 'currency') {
-                    setLedgers((prev) => prev.map((l) => (l.id === payload.id ? { ...l, currency: payload.currency } : l)));
+                    setLedgers((prev) => prev.map((l) => (l.id === payload.id ? { ...l, currency: payload.currency, currency_symbol: payload.symbol } : l)));
                   } else if (action === 'createCoupleLedger') {
                     setLedgers((prev) => [
                       ...prev,
@@ -4655,80 +5420,60 @@
                 isStandalone={isStandalone}
               />
             )}
+            </div>
           </main>
 
-          <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md border-t border-latte-200/80 dark:border-neutral-800 h-20 px-2 flex items-center justify-between shadow-xl">
-            <button
-              type="button"
-              onClick={() => setActiveTab('home')}
-              title="首頁"
-              aria-label="首頁"
-              className={`flex-1 h-full flex items-center justify-center transition touch-manipulation ${activeTab === 'home' ? 'text-latte-700 dark:text-latte-200' : 'text-neutral-400 dark:text-neutral-500 hover:text-latte-600'}`}
-            >
-              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={activeTab === 'home' ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 10.5L12 3l9 7.5" />
-                <path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5" />
-                <path d="M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('stats')}
-              title="統計"
-              aria-label="統計"
-              className={`flex-1 h-full flex items-center justify-center transition touch-manipulation ${activeTab === 'stats' ? 'text-latte-700 dark:text-latte-200' : 'text-neutral-400 dark:text-neutral-500 hover:text-latte-600'}`}
-            >
-              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={activeTab === 'stats' ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
-                <path d="M22 12A10 10 0 0 0 12 2v10z" />
-              </svg>
-            </button>
+          <nav
+            className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md border-t border-latte-200/80 dark:border-neutral-800 px-2 shadow-xl"
+            style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+          >
+            <div className="h-[4.25rem] flex items-center justify-between">
+              <NavTab active={activeTab === 'home'} label="首頁" onClick={() => setActiveTab('home')}>
+                <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={activeTab === 'home' ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 10.5L12 3l9 7.5" />
+                  <path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5" />
+                  <path d="M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6" />
+                </svg>
+              </NavTab>
+              <NavTab active={activeTab === 'stats'} label="統計" onClick={() => setActiveTab('stats')}>
+                <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={activeTab === 'stats' ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+                  <path d="M22 12A10 10 0 0 0 12 2v10z" />
+                </svg>
+              </NavTab>
 
-            <div className="px-2 flex items-center justify-center shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  if (!activeLedger) {
-                    showToast('請先在設定中選擇或建立帳本');
-                    return;
-                  }
-                  setEditingTx(null);
-                  setTxModalOpen(true);
-                }}
-                className="h-13 py-3 px-6 rounded-full bg-latte-600 hover:bg-latte-700 active:bg-latte-800 text-white font-bold text-base shadow-lg flex items-center justify-center whitespace-nowrap border-4 border-latte-50 dark:border-neutral-900 transition transform active:scale-95 touch-manipulation"
-                title="記帳"
-              >
-                + 記帳
-              </button>
+              <div className="px-2 -mt-6 flex items-center justify-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!activeLedger) {
+                      showToast('請先在設定中選擇或建立帳本');
+                      return;
+                    }
+                    setEditingTx(null);
+                    setTxModalOpen(true);
+                  }}
+                  className="h-16 px-7 rounded-full bg-latte-600 hover:bg-latte-700 active:bg-latte-800 text-white font-bold text-base shadow-lg flex items-center justify-center whitespace-nowrap border-4 border-latte-50 dark:border-neutral-900 transition transform active:scale-95 touch-manipulation"
+                  title="記帳"
+                  aria-label="記帳"
+                >
+                  + 記帳
+                </button>
+              </div>
+
+              <NavTab active={activeTab === 'budgets'} label="預算" onClick={() => setActiveTab('budgets')}>
+                <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={activeTab === 'budgets' ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+                  <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+                </svg>
+              </NavTab>
+              <NavTab active={activeTab === 'settings'} label="設定" onClick={() => setActiveTab('settings')} badge={invitations.length > 0}>
+                <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={activeTab === 'settings' ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+              </NavTab>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('budgets')}
-              title="預算"
-              aria-label="預算"
-              className={`flex-1 h-full flex items-center justify-center transition touch-manipulation ${activeTab === 'budgets' ? 'text-latte-700 dark:text-latte-200' : 'text-neutral-400 dark:text-neutral-500 hover:text-latte-600'}`}
-            >
-              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={activeTab === 'budgets' ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
-                <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('settings')}
-              title="設定"
-              aria-label="設定"
-              className={`flex-1 h-full flex items-center justify-center relative transition touch-manipulation ${activeTab === 'settings' ? 'text-latte-700 dark:text-latte-200' : 'text-neutral-400 dark:text-neutral-500 hover:text-latte-600'}`}
-            >
-              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={activeTab === 'settings' ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-              </svg>
-              {invitations.length > 0 && (
-                <span className="absolute top-4 right-5 w-2.5 h-2.5 rounded-full bg-red-500"></span>
-              )}
-            </button>
           </nav>
 
           {txModalOpen && activeLedger && (
@@ -4769,6 +5514,7 @@
               categories={categories}
               paymentMethods={paymentMethods}
               editingTx={editingTx}
+              transactions={ledgerTransactions}
               showToast={showToast}
               onClose={() => { setTxModalOpen(false); setEditingTx(null); }}
             />
