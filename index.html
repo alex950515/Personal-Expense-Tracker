@@ -766,6 +766,37 @@
       );
     }
 
+    // 離線時 Firestore 的寫入 Promise 要等伺服器回應才會完成（會一直「儲存中」）。
+    // 資料其實已寫入本機快取並排隊等連線後同步，所以這裡逾時就先當作完成；真的被伺服器拒絕時再提示。
+    let offlineWriteNotify = null;
+    function patchOfflineWrites() {
+      try {
+        const db = firebase.firestore();
+        if (db.__offlinePatched) return;
+        const WAIT_MS = 2500;
+        const wrap = (proto, name) => {
+          const orig = proto[name];
+          if (typeof orig !== 'function') return;
+          proto[name] = function () {
+            const p = orig.apply(this, arguments);
+            let settled = false;
+            p.then(() => { settled = true; }, (e) => {
+              settled = true;
+              if (late) offlineWriteNotify && offlineWriteNotify('同步失敗：' + ((e && e.message) || e));
+            });
+            let late = false;
+            return Promise.race([p, new Promise((resolve) => setTimeout(() => { if (!settled) { late = true; resolve(undefined); } }, WAIT_MS))]);
+          };
+        };
+        wrap(Object.getPrototypeOf(db.collection('_x').doc('_y')), 'set');
+        wrap(Object.getPrototypeOf(db.collection('_x').doc('_y')), 'update');
+        wrap(Object.getPrototypeOf(db.collection('_x').doc('_y')), 'delete');
+        wrap(Object.getPrototypeOf(db.collection('_x')), 'add');
+        wrap(Object.getPrototypeOf(db.batch()), 'commit');
+        db.__offlinePatched = true;
+      } catch (e) {}
+    }
+
     function TransactionModal({ isDemoMode, onDemoSaveTx, onDemoReorderCategories, user, profile, activeLedger, currencySymbol = 'NT$', categories, paymentMethods, transactions, editingTx, showToast, onClose }) {
       const [type, setType] = useState(editingTx?.type || 'expense');
       const [amountStr, setAmountStr] = useState(editingTx?.amount ? String(editingTx.amount) : '0');
@@ -823,6 +854,16 @@
 
       const [dateModalOpen, setDateModalOpen] = useState(false);
       const [pmModalOpen, setPmModalOpen] = useState(false);
+      // 輸入項目名稱/備註時，系統鍵盤會縮小可視範圍：此時收起數字鍵，改顯示精簡按鈕列，避免整個畫面跑版
+      const [textFocus, setTextFocus] = useState(false);
+      const blurTimerRef = useRef(null);
+      const textFocusProps = {
+        onFocus: () => { clearTimeout(blurTimerRef.current); setTextFocus(true); },
+        onBlur: () => { clearTimeout(blurTimerRef.current); blurTimerRef.current = setTimeout(() => setTextFocus(false), 220); },
+        onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } },
+        enterKeyHint: 'done',
+      };
+      useEffect(() => () => clearTimeout(blurTimerRef.current), []);
 
       const [orderedMajors, setOrderedMajors] = useState([]);
       const orderedMajorsRef = useRef([]);
@@ -1289,6 +1330,7 @@
                 type="text"
                 value={itemName}
                 onChange={(e) => setItemName(e.target.value)}
+                {...textFocusProps}
                 placeholder="項目名稱 (選填)"
                 className="p-2 md:p-2.5 rounded-xl border border-latte-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs md:text-sm"
               />
@@ -1296,6 +1338,7 @@
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
+                {...textFocusProps}
                 placeholder="備註 (選填)"
                 className="p-2 md:p-2.5 rounded-xl border border-latte-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-xs md:text-sm"
               />
@@ -1332,7 +1375,17 @@
                 </div>
               </div>
 
-              <div className="grid grid-cols-5 gap-1.5 shrink-0" style={{ gridTemplateRows: 'repeat(4, clamp(2.75rem, 7.2dvh, 3.4rem))' }}>
+              {textFocus && (
+                <div className="flex gap-2 shrink-0" data-testid="compact-bar">
+                  {!editingTx && (
+                    <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => handleSubmit(true)} disabled={saving}
+                      className="flex-1 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 font-bold text-sm border border-emerald-200 dark:border-emerald-800 active:scale-95 transition">新增再記</button>
+                  )}
+                  <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => handleSubmit()} disabled={saving}
+                    className="flex-1 h-11 rounded-2xl bg-latte-700 text-white font-bold text-base shadow-md active:scale-95 transition">{saving ? '儲存中' : '確定'}</button>
+                </div>
+              )}
+              <div className={textFocus ? 'hidden' : 'grid grid-cols-5 gap-1.5 shrink-0'} style={{ gridTemplateRows: 'repeat(4, clamp(2.75rem, 7.2dvh, 3.4rem))' }}>
                 {[
                   ['1', '2', '3'],
                   ['4', '5', '6'],
@@ -3909,12 +3962,12 @@
                   value={nicknameInput}
                   onChange={(e) => setNicknameInput(e.target.value)}
                   placeholder="輸入顯示暱稱"
-                  className="flex-1 p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-xs"
+                  className="flex-1 min-w-0 p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-xs"
                 />
                 <button
                   type="button"
                   onClick={saveNickname}
-                  className="px-4 py-2.5 rounded-xl bg-latte-600 hover:bg-latte-700 text-white font-semibold text-xs"
+                  className="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-latte-600 hover:bg-latte-700 text-white font-semibold text-xs"
                 >
                   儲存暱稱
                 </button>
@@ -4027,8 +4080,8 @@
                             type="email"
                             value={inviteEmail}
                             onChange={(e) => setInviteEmail(e.target.value)}
-                            placeholder="輸入伴侶或成員的 Google Email 發送邀請"
-                            className="flex-1 p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-xs"
+                            placeholder="輸入成員的 Google Email"
+                            className="flex-1 min-w-0 p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-xs"
                           />
                           <button
                             type="button"
@@ -4422,12 +4475,12 @@
               <form onSubmit={addPaymentMethod} className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="新增付款方式（如：悠遊卡、街口支付）"
+                  placeholder="新增付款方式（如：悠遊卡）"
                   value={newPmName}
                   onChange={(e) => setNewPmName(e.target.value)}
-                  className="flex-1 p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-xs"
+                  className="flex-1 min-w-0 p-2.5 rounded-xl border dark:bg-neutral-700 dark:border-neutral-600 text-xs"
                 />
-                <button type="submit" className="px-4 py-2.5 rounded-xl bg-latte-600 text-white font-semibold text-xs">新增</button>
+                <button type="submit" className="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-latte-600 text-white font-semibold text-xs">新增</button>
               </form>
               <div className="flex flex-wrap gap-2 pt-2">
                 {paymentMethods.map((pm) => (
@@ -4574,6 +4627,7 @@
         setToastMsg(msg);
         setTimeout(() => setToastMsg((prev) => (prev === msg ? '' : prev)), 3200);
       }
+      offlineWriteNotify = showToast;
 
       function askConfirm({ title, message, danger = false, confirmText = '確定' }) {
         return new Promise((resolve) => {
@@ -4636,6 +4690,7 @@
             try {
               firebase.firestore().enablePersistence({ synchronizeTabs: true }).catch(() => {});
             } catch (e) {}
+            patchOfflineWrites();
           }
           setFbReady(true);
           setConfigError('');
