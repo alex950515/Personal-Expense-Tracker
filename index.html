@@ -876,14 +876,20 @@
           const db = firebase.firestore();
           const batch = db.batch();
           let orderIdx = 0;
+          let ops = 0;
           newMajorOrder.forEach((m) => {
             const groupItems = categories.filter((c) => c.type === type && c.major === m);
             groupItems.forEach((item) => {
               if (item.id && !String(item.id).startsWith('default_')) {
-                batch.update(db.collection('categories').doc(item.id), { sort_order: orderIdx++ });
+                if (Number(item.sort_order) !== orderIdx) {
+                  batch.update(db.collection('categories').doc(item.id), { sort_order: orderIdx });
+                  ops++;
+                }
+                orderIdx++;
               }
             });
           });
+          if (ops === 0) return; // 順序沒變就不寫入
           await batch.commit();
           showToast('已更新大分類順序');
         } catch (err) {
@@ -955,11 +961,14 @@
           const batch = db.batch();
           const baseOrders = newSubList.map((c) => Number(c.sort_order) || 0);
           const minOrder = baseOrders.length > 0 ? Math.min(...baseOrders) : 0;
+          let ops = 0;
           newSubList.forEach((item, idx) => {
-            if (item.id && !String(item.id).startsWith('default_')) {
+            if (item.id && !String(item.id).startsWith('default_') && Number(item.sort_order) !== minOrder + idx) {
               batch.update(db.collection('categories').doc(item.id), { sort_order: minOrder + idx });
+              ops++;
             }
           });
+          if (ops === 0) return; // 順序沒變就不寫入
           await batch.commit();
           showToast('已更新子分類順序');
         } catch (err) {
@@ -1707,7 +1716,7 @@
       );
     }
 
-    function StatsView({ activeLedger, currencySymbol = 'NT$', selectedMonth, setSelectedMonth, allTransactions }) {
+    function StatsView({ activeLedger, currencySymbol = 'NT$', selectedMonth, setSelectedMonth, allTransactions, earliestYear = '', onPeriodChange }) {
       const [statType, setStatType] = useState('expense');
       const [periodMode, setPeriodMode] = useState('month');
       const [selectedYear, setSelectedYear] = useState(() => (selectedMonth ? selectedMonth.slice(0, 4) : getTodayStr().slice(0, 4)));
@@ -1724,6 +1733,9 @@
         setExpandedMajor(null);
       }, [statType, periodMode, selectedMonth, selectedYear, activeLedger?.id]);
 
+      useEffect(() => { onPeriodChange?.({ mode: periodMode, year: selectedYear }); }, [periodMode, selectedYear]);
+      useEffect(() => () => onPeriodChange?.(null), []);
+
       useEffect(() => {
         if (activeLedger?.type !== 'couple' && pieDimension !== 'category') {
           setPieDimension('category');
@@ -1731,12 +1743,16 @@
       }, [activeLedger?.type, pieDimension]);
 
       const availableYears = useMemo(() => {
-        const years = new Set([getTodayStr().slice(0, 4), selectedMonth.slice(0, 4)]);
+        const thisYear = getTodayStr().slice(0, 4);
+        const years = new Set([thisYear, selectedMonth.slice(0, 4)]);
         (allTransactions || []).forEach((t) => {
           if (t.date && t.date.length >= 4) years.add(t.date.slice(0, 4));
         });
+        if (/^\d{4}$/.test(earliestYear)) {
+          for (let y = Number(earliestYear); y <= Number(thisYear); y++) years.add(String(y));
+        }
         return Array.from(years).sort((a, b) => b.localeCompare(a));
-      }, [allTransactions, selectedMonth]);
+      }, [allTransactions, selectedMonth, earliestYear]);
 
       const periodTx = useMemo(() => {
         return (allTransactions || []).filter((t) => {
@@ -2800,7 +2816,7 @@
       );
     }
 
-    function SettingsView({ currencies = CURRENCIES, setCurrencies, mobilePage, setMobilePage, isDemoMode, onDemoUpdate, onOpenConfigModal, onExitDemo, user, profile, ledgers, activeLedger, setActiveLedgerId, invitations, categories, paymentMethods, transactions, theme, setTheme, showToast, askConfirm, askPrompt, askChoice, onInstallApp, isStandalone }) {
+    function SettingsView({ loadAllTransactions, currencies = CURRENCIES, setCurrencies, mobilePage, setMobilePage, isDemoMode, onDemoUpdate, onOpenConfigModal, onExitDemo, user, profile, ledgers, activeLedger, setActiveLedgerId, invitations, categories, paymentMethods, transactions, theme, setTheme, showToast, askConfirm, askPrompt, askChoice, onInstallApp, isStandalone }) {
       const [nicknameInput, setNicknameInput] = useState(profile?.nickname || '');
       const [newCoupleLedgerName, setNewCoupleLedgerName] = useState('');
       const [inviteEmail, setInviteEmail] = useState('');
@@ -2844,6 +2860,10 @@
       async function saveNickname() {
         const trimmedNick = nicknameInput.trim();
         if (!trimmedNick) return;
+        if (trimmedNick === (profile?.nickname || '')) {
+          showToast('暱稱沒有變更');
+          return;
+        }
         if (isDemoMode) {
           onDemoUpdate?.('nickname', trimmedNick);
           showToast('顯示暱稱已更新並同步至共同帳本帳目');
@@ -3294,10 +3314,22 @@
         const nameChanged = oldType !== updated.type || oldMajor !== updated.major || oldSub !== updated.sub;
 
         let syncExistingTx = false;
+        let matchingDocs = null;
         if (nameChanged) {
-          const matchingCount = (transactions || []).filter(
-            (t) => t.type === oldType && t.major_category === oldMajor && t.sub_category === oldSub
-          ).length;
+          let matchingCount;
+          if (isDemoMode) {
+            matchingCount = (transactions || []).filter(
+              (t) => t.type === oldType && t.major_category === oldMajor && t.sub_category === oldSub
+            ).length;
+          } else {
+            try {
+              matchingDocs = await fetchMatchingTxDocs(oldType, oldMajor, oldSub);
+            } catch (err) {
+              showToast('讀取帳目失敗：' + err.message);
+              return;
+            }
+            matchingCount = matchingDocs.length;
+          }
           if (matchingCount > 0) {
             const choice = await askChoice({
               title: '更動分類名稱確認',
@@ -3331,13 +3363,7 @@
           await db.collection('categories').doc(editingCategory.id).update(updated);
 
           if (syncExistingTx && activeLedger) {
-            const txSnap = await db.collection('transactions')
-              .where('ledger_id', '==', activeLedger.id)
-              .get();
-            const targetDocs = txSnap.docs.filter((d) => {
-              const data = d.data();
-              return data.type === oldType && data.major_category === oldMajor && data.sub_category === oldSub;
-            });
+            const targetDocs = matchingDocs || [];
             for (let i = 0; i < targetDocs.length; i += 400) {
               const batch = db.batch();
               targetDocs.slice(i, i + 400).forEach((d) => {
@@ -3366,10 +3392,16 @@
         }
         try {
           const db = firebase.firestore();
+          const current = new Map((categories || []).map((c) => [c.id, c.sort_order]));
           const batch = db.batch();
+          let ops = 0;
           listToSave.forEach((item, idx) => {
+            if (!item.id || String(item.id).startsWith('default_')) return;
+            if (Number(current.get(item.id)) === idx) return; // 順序沒變就不寫入
             batch.update(db.collection('categories').doc(item.id), { sort_order: idx });
+            ops++;
           });
+          if (ops === 0) return;
           await batch.commit();
           showToast('已儲存分類順序');
         } catch (err) {
@@ -3430,10 +3462,33 @@
         }
       }
 
+      // 只查詢「屬於該分類」的帳目（不再把整個帳本讀一遍）
+      async function fetchMatchingTxDocs(type, major, sub) {
+        const snap = await firebase.firestore().collection('transactions')
+          .where('ledger_id', '==', activeLedger.id)
+          .where('type', '==', type)
+          .where('major_category', '==', major)
+          .where('sub_category', '==', sub)
+          .get();
+        return snap.docs;
+      }
+
       async function deleteCategory(cat) {
-        const matchingCount = (transactions || []).filter(
-          (t) => t.type === cat.type && t.major_category === cat.major && t.sub_category === cat.sub
-        ).length;
+        let matchingDocs = null;
+        let matchingCount;
+        if (isDemoMode) {
+          matchingCount = (transactions || []).filter(
+            (t) => t.type === cat.type && t.major_category === cat.major && t.sub_category === cat.sub
+          ).length;
+        } else {
+          try {
+            matchingDocs = await fetchMatchingTxDocs(cat.type, cat.major, cat.sub);
+          } catch (err) {
+            showToast('讀取帳目失敗：' + err.message);
+            return;
+          }
+          matchingCount = matchingDocs.length;
+        }
 
         let deleteTransactions = false;
         if (matchingCount > 0) {
@@ -3473,13 +3528,7 @@
           const db = firebase.firestore();
           await db.collection('categories').doc(cat.id).delete();
           if (deleteTransactions && activeLedger) {
-            const txSnap = await db.collection('transactions')
-              .where('ledger_id', '==', activeLedger.id)
-              .get();
-            const targetDocs = txSnap.docs.filter((d) => {
-              const data = d.data();
-              return data.type === cat.type && data.major_category === cat.major && data.sub_category === cat.sub;
-            });
+            const targetDocs = matchingDocs || [];
             for (let i = 0; i < targetDocs.length; i += 400) {
               const batch = db.batch();
               targetDocs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
@@ -3529,7 +3578,14 @@
         }
       }
 
-      function exportCsv() {
+      async function exportCsv() {
+        let transactions;
+        try {
+          transactions = await loadAllTransactions();
+        } catch (err) {
+          showToast('讀取帳目失敗：' + err.message);
+          return;
+        }
         if (!transactions || transactions.length === 0) {
           showToast('目前帳本尚無可匯出的交易紀錄');
           return;
@@ -3646,8 +3702,15 @@
         }
       }
 
-      function exportJsonBackup() {
+      async function exportJsonBackup() {
         if (!activeLedger) return;
+        let allTx;
+        try {
+          allTx = await loadAllTransactions();
+        } catch (err) {
+          showToast('讀取帳目失敗：' + err.message);
+          return;
+        }
         const backupPayload = {
           version: 1,
           exported_at: new Date().toISOString(),
@@ -3658,7 +3721,7 @@
           },
           categories: (categories || []).map(({ id, ledger_id, ...rest }) => rest),
           payment_methods: (paymentMethods || []).map(({ id, ledger_id, ...rest }) => rest),
-          transactions: (transactions || []).map(({ id, ledger_id, ...rest }) => rest),
+          transactions: (allTx || []).map(({ id, ledger_id, ...rest }) => rest),
         };
         const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -4569,6 +4632,10 @@
           }
           if (!firebase.apps.length) {
             firebase.initializeApp(parsed);
+            // 啟用離線快取：重新整理或切換帳本時，不必把沒變動的文件重新讀一遍
+            try {
+              firebase.firestore().enablePersistence({ synchronizeTabs: true }).catch(() => {});
+            } catch (e) {}
           }
           setFbReady(true);
           setConfigError('');
@@ -4597,6 +4664,8 @@
       }, [fbConfigText]);
 
       async function ensureUserInitialized(u) {
+        // 已初始化過的帳號不再每次開啟都讀取 profile / 個人帳本
+        if (safeStorage.get('wt_init_' + u.uid, '') === '1') return;
         const db = firebase.firestore();
         const profileRef = db.collection('profiles').doc(u.uid);
         const profileSnap = await profileRef.get();
@@ -4660,6 +4729,7 @@
 
           await batch.commit();
         }
+        safeStorage.set('wt_init_' + u.uid, '1');
       }
 
       const [profile, setProfile] = useState(null);
@@ -4670,6 +4740,10 @@
       const [categories, setCategories] = useState([]);
       const [paymentMethods, setPaymentMethods] = useState([]);
       const [budgetDoc, setBudgetDoc] = useState(null);
+      const [statsPeriod, setStatsPeriod] = useState(null); // 統計頁回報目前檢視的期間
+      const [txRange, setTxRange] = useState(null); // 目前訂閱的收支日期範圍
+      const [rangeUnsupported, setRangeUnsupported] = useState(false); // 缺少索引時退回整本訂閱
+      const [earliestYear, setEarliestYear] = useState('');
       const [demoBudgetsMap, setDemoBudgetsMap] = useState({});
 
       const [activeTab, setActiveTab] = useState('home');
@@ -4853,20 +4927,28 @@
         return found ? found.symbol : (activeLedger?.currency_symbol || code);
       }, [activeLedger, currencies]);
 
+      // 依畫面需要決定要讀哪個日期範圍（只讀需要的月份／年度）
+      const neededRange = useMemo(() => {
+        if (activeTab === 'stats' && statsPeriod && statsPeriod.mode === 'year') {
+          return { from: `${statsPeriod.year}-01-01`, to: `${statsPeriod.year}-12-31` };
+        }
+        if (activeTab === 'home' && customDateRange.enabled) {
+          return { from: customDateRange.start || '0000-01-01', to: customDateRange.end || '9999-12-31' };
+        }
+        return { from: `${selectedMonth}-01`, to: `${selectedMonth}-31` };
+      }, [activeTab, statsPeriod, customDateRange, selectedMonth]);
+
+      useEffect(() => {
+        if (!activeLedgerId || isDemoMode) return;
+        setTxRange((prev) => {
+          if (prev && prev.ledger === activeLedgerId && prev.from <= neededRange.from && prev.to >= neededRange.to) return prev;
+          return { ledger: activeLedgerId, from: neededRange.from, to: neededRange.to };
+        });
+      }, [activeLedgerId, isDemoMode, neededRange.from, neededRange.to]);
+
       useEffect(() => {
         if (!activeLedgerId || !fbReady || isDemoMode) return;
         const db = firebase.firestore();
-
-        const unsubTx = db.collection('transactions')
-          .where('ledger_id', '==', activeLedgerId)
-          .onSnapshot((snap) => {
-            const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-            list.sort((a, b) => {
-              if (b.date !== a.date) return b.date.localeCompare(a.date);
-              return (b.created_ms || 0) - (a.created_ms || 0);
-            });
-            setTransactions(list);
-          });
 
         const unsubCat = db.collection('categories')
           .where('ledger_id', '==', activeLedgerId)
@@ -4882,12 +4964,61 @@
             setPaymentMethods(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
           });
 
+        // 統計頁「年度」下拉選單用：只查最早一筆的年份（1 次讀取）
+        db.collection('transactions')
+          .where('ledger_id', '==', activeLedgerId)
+          .orderBy('date', 'asc')
+          .limit(1)
+          .get()
+          .then((snap) => setEarliestYear(snap.empty ? '' : String(snap.docs[0].data().date || '').slice(0, 4)))
+          .catch(() => setEarliestYear(''));
+
         return () => {
-          unsubTx();
           unsubCat();
           unsubPm();
         };
       }, [activeLedgerId, fbReady, isDemoMode]);
+
+      const txRangeFrom = txRange && txRange.ledger === activeLedgerId ? txRange.from : null;
+      const txRangeTo = txRange && txRange.ledger === activeLedgerId ? txRange.to : null;
+      useEffect(() => {
+        if (!activeLedgerId || !fbReady || isDemoMode) return;
+        if (!rangeUnsupported && txRangeFrom === null) {
+          setTransactions([]);
+          return;
+        }
+        const db = firebase.firestore();
+        let q = db.collection('transactions').where('ledger_id', '==', activeLedgerId);
+        if (!rangeUnsupported) q = q.where('date', '>=', txRangeFrom).where('date', '<=', txRangeTo);
+
+        const unsubTx = q.onSnapshot(
+          (snap) => {
+            const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            list.sort((a, b) => {
+              if (b.date !== a.date) return b.date.localeCompare(a.date);
+              return (b.created_ms || 0) - (a.created_ms || 0);
+            });
+            setTransactions(list);
+          },
+          (err) => {
+            // 多半是尚未建立 (ledger_id + date) 複合索引：先退回整本讀取，並提示建立索引
+            if (!rangeUnsupported) {
+              setRangeUnsupported(true);
+              showToast('需在 Firebase 建立索引才能只讀取當月帳目（先暫用完整讀取）：' + (err && err.message ? err.message : ''));
+            }
+          }
+        );
+        return () => unsubTx();
+      }, [activeLedgerId, fbReady, isDemoMode, txRangeFrom, txRangeTo, rangeUnsupported]);
+
+      // 匯出 / 備份需要整本資料：只在使用者按下時才一次性讀取
+      async function loadAllTransactions() {
+        if (isDemoMode) return ledgerTransactions;
+        const snap = await firebase.firestore().collection('transactions').where('ledger_id', '==', activeLedgerId).get();
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        return list;
+      }
 
       useEffect(() => {
         if (!activeLedgerId || !selectedMonth) return;
@@ -4896,14 +5027,14 @@
           setBudgetDoc(demoBudgetsMap[bKey] || { total: 15000, majors: { '吃吃喝喝': 8000 }, subs: {} });
           return;
         }
-        if (!fbReady) return;
+        if (!fbReady || activeTab !== 'budgets') return; // 只有在預算頁才訂閱
         const db = firebase.firestore();
         const budgetId = `${activeLedgerId}_${selectedMonth}`;
         const unsub = db.collection('budgets').doc(budgetId).onSnapshot((doc) => {
           setBudgetDoc(doc.exists ? doc.data() : { total: 0, majors: {}, subs: {} });
         });
         return () => unsub();
-      }, [activeLedgerId, selectedMonth, fbReady, isDemoMode, demoBudgetsMap]);
+      }, [activeLedgerId, selectedMonth, fbReady, isDemoMode, demoBudgetsMap, activeTab]);
 
       async function handleGoogleLogin() {
         setAuthError('');
@@ -5259,6 +5390,8 @@
                 selectedMonth={selectedMonth}
                 setSelectedMonth={setSelectedMonth}
                 allTransactions={ledgerTransactions}
+                earliestYear={earliestYear}
+                onPeriodChange={setStatsPeriod}
               />
             )}
 
@@ -5279,6 +5412,7 @@
 
             {activeTab === 'settings' && (
               <SettingsView
+                loadAllTransactions={loadAllTransactions}
                 currencies={currencies}
                 setCurrencies={setCurrencies}
                 isDemoMode={isDemoMode}
