@@ -854,16 +854,19 @@
 
       const [dateModalOpen, setDateModalOpen] = useState(false);
       const [pmModalOpen, setPmModalOpen] = useState(false);
-      // 輸入項目名稱/備註時，系統鍵盤會縮小可視範圍：此時收起數字鍵，改顯示精簡按鈕列，避免整個畫面跑版
-      const [textFocus, setTextFocus] = useState(false);
-      const blurTimerRef = useRef(null);
+      // 輸入項目名稱/備註時：系統鍵盤改為「蓋在畫面上方」而不是把版面縮小頂起，
+      // 這樣數字鍵與其他元件都不會被推動、跑版；只在記帳視窗開啟期間生效，關閉後還原。
+      useEffect(() => {
+        const meta = document.querySelector('meta[name="viewport"]');
+        if (!meta) return undefined;
+        const original = meta.getAttribute('content');
+        meta.setAttribute('content', original.replace(/interactive-widget=[a-z-]+/, 'interactive-widget=overlays-content'));
+        return () => meta.setAttribute('content', original);
+      }, []);
       const textFocusProps = {
-        onFocus: () => { clearTimeout(blurTimerRef.current); setTextFocus(true); },
-        onBlur: () => { clearTimeout(blurTimerRef.current); blurTimerRef.current = setTimeout(() => setTextFocus(false), 220); },
         onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } },
         enterKeyHint: 'done',
       };
-      useEffect(() => () => clearTimeout(blurTimerRef.current), []);
 
       const [orderedMajors, setOrderedMajors] = useState([]);
       const orderedMajorsRef = useRef([]);
@@ -1375,17 +1378,7 @@
                 </div>
               </div>
 
-              {textFocus && (
-                <div className="flex gap-2 shrink-0" data-testid="compact-bar">
-                  {!editingTx && (
-                    <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => handleSubmit(true)} disabled={saving}
-                      className="flex-1 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 font-bold text-sm border border-emerald-200 dark:border-emerald-800 active:scale-95 transition">新增再記</button>
-                  )}
-                  <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => handleSubmit()} disabled={saving}
-                    className="flex-1 h-11 rounded-2xl bg-latte-700 text-white font-bold text-base shadow-md active:scale-95 transition">{saving ? '儲存中' : '確定'}</button>
-                </div>
-              )}
-              <div className={textFocus ? 'hidden' : 'grid grid-cols-5 gap-1.5 shrink-0'} style={{ gridTemplateRows: 'repeat(4, clamp(2.75rem, 7.2dvh, 3.4rem))' }}>
+              <div className="grid grid-cols-5 gap-1.5 shrink-0" style={{ gridTemplateRows: 'repeat(4, clamp(2.75rem, 7.2dvh, 3.4rem))' }}>
                 {[
                   ['1', '2', '3'],
                   ['4', '5', '6'],
