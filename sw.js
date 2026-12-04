@@ -1,5 +1,5 @@
 // 自動產生，請勿手動修改
-const CACHE = 'warm-tracker-93edb7b4fa';
+const CACHE = 'warm-tracker-847b20ab27';
 const FILES = ["./","./index.html","./manifest.json","./icon.png","./icon-512.png","./vendor/react.js","./vendor/react-dom.js","./vendor/firebase-app.js","./vendor/firebase-auth.js","./vendor/firebase-firestore.js"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
