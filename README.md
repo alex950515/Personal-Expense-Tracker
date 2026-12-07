@@ -41,7 +41,7 @@
 | 註銷帳號 | ✓ | ✗ |
 | 指派／移除管理員 | ✓ | ✗ |
 
-- 創始管理員 UID：`kGFImwBWnwd0hZ9IFQuTSYMh1H23`，不能被任何人停用、註銷或移除（前端與 Firestore 規則都有擋）
+- 創始管理員不能被任何人停用、註銷或移除（前端與 Firestore 規則都有擋）
 - 是否為管理員，以 Firestore 裡是否存在 `admins/{uid}` 文件判斷
 - 註銷只會刪除該使用者的個人資料與個人帳本內容；Firebase Authentication 帳號無法從前端刪除，需到 Console 手動處理；共同帳本不會被刪除
 
@@ -69,7 +69,7 @@ rule.txt        Firestore 安全規則（貼到 Firebase Console 發布）
 4. 把 `rule.txt` 的內容貼到 **Firestore → 規則** 並發布。每次修改規則都要重新發布。
 5. 建立複合索引：集合 `transactions`，欄位 `ledger_id`（升冪）＋ `date`（升冪）。沒有索引時 App 會退回讀取整個帳本並顯示提示，用量會變大。
 6. 把所有檔案上傳到 GitHub 儲存庫（本專案用網頁介面手動上傳），啟用 GitHub Pages。
-7. **建立第一位管理員**：登入一次後，到 Firestore 手動新增 `admins` 集合，文件 ID 填創始管理員的 UID，欄位可填 `email`。之後用該帳號登入 `admin.html`。
+7. **建立第一位管理員**：登入一次後，到 Firestore 手動新增 `admins` 集合，文件 ID 填該帳號的 UID，欄位可填 `email`。之後用該帳號登入 `admin.html`。
 
 `firebaseConfig` 已寫在 `index.html` 與 `admin.html` 裡（`__FBC`），換專案時要同時改兩個檔案。Firebase 網頁設定不是機密，真正的保護是 Firestore 規則；建議再到 Google Cloud Console → API 與服務 → 憑證，把這把 API 金鑰限制為只能從你的網域呼叫。
 
