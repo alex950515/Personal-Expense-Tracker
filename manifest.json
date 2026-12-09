@@ -1,7 +1,7 @@
 {
-  "name": "暖心記帳",
-  "short_name": "暖心記帳",
-  "description": "個人與情侶共同記帳系統",
+  "name": "Bill需省",
+  "short_name": "Bill需省",
+  "description": "個人與情侶共同記帳系統，簡單直覺的日常收支與預算管理。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
