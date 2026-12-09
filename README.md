@@ -15,6 +15,7 @@
 - 以 Google Email 邀請（上限 5 人）
 - 對方接受或拒絕，邀請者都會收到通知
 - 擁有者可改名稱、幣別、移除成員、封存、永久刪除
+- 建立帳本時可選「共同帳本」或「個人帳本」；預設的個人帳本不能封存或刪除，自己另外建立的個人帳本可以
 
 **登入方式**
 - Google 登入：資料存雲端，可跨裝置同步、使用共同帳本
@@ -53,7 +54,7 @@ admin.html      管理後台（獨立頁面）
 sw.js           Service Worker（離線快取）
 manifest.json   PWA 設定
 icon.png / icon-512.png
-vendor/         React 與 Firebase SDK（本機自帶，不依賴 CDN）
+vendor/         React 與 Firebase SDK（含 App Check，本機自帶，不依賴 CDN）
 rule.txt        Firestore 安全規則（貼到 Firebase Console 發布）
 ```
 
@@ -73,6 +74,16 @@ rule.txt        Firestore 安全規則（貼到 Firebase Console 發布）
 
 `firebaseConfig` 已寫在 `index.html` 與 `admin.html` 裡（`__FBC`），換專案時要同時改兩個檔案。Firebase 網頁設定不是機密，真正的保護是 Firestore 規則；建議再到 Google Cloud Console → API 與服務 → 憑證，把這把 API 金鑰限制為只能從你的網域呼叫。
 
+## 防止額度被濫用（App Check，選用）
+
+`firebaseConfig` 是公開的，別人可以拿去呼叫你的專案。Firebase App Check 會驗證請求是否來自你的網站，擋掉其他來源的請求。
+
+1. Firebase Console → App Check → 註冊網頁 App，選 reCAPTCHA v3（或 Enterprise），取得「網站金鑰」。
+2. 把 `index.html` 與 `admin.html` 裡的 `const __ACK=""` 改成該網站金鑰。
+3. 先觀察 App Check 的指標頁，確認請求都通過驗證，再對 Firestore 與 Authentication 開啟「強制執行」。太早強制執行會讓還沒更新的舊版 App 讀不到資料。
+
+`__ACK` 留空時不會啟用 App Check，App 照常運作。
+
 ## 更新注意事項
 
 - 每次修改 `index.html`，都要同步更新 `sw.js` 裡的快取名稱 `warm-tracker-<10 碼>`，否則使用者可能繼續用舊的快取。
@@ -85,7 +96,10 @@ rule.txt        Firestore 安全規則（貼到 Firebase Console 發布）
 
 - 本機（免登入）模式的帳目不會讀寫 Firestore，不耗額度；開啟 App 時只會讀取一次上架中的公告（最多 20 筆）
 - 登入使用者的讀寫才會計入額度；首頁只讀取目前顯示的月份
-- 開啟管理後台會一次讀取大部分集合，使用者越多讀越多；不用時不需要常開
+- 個人帳本的讀取做了本機快取：過去月份讀一次後存在裝置上（7 天內不再重讀），目前月份 10 分鐘內重開不重讀，分類與付款方式 8 小時內不重讀；自己在這台裝置的新增、修改、刪除會立即反映，不需要重讀
+- 共同帳本維持即時同步（每位成員的變動都會即時讀到）
+- 在另一台裝置修改個人帳本後，這台最多要等上述時間才會看到；要立刻更新，到「設定 → 帳本與共同記帳」按「重新同步資料」
+- 管理後台各分頁只在第一次點開時才讀取需要的資料，「重新整理」只重讀目前分頁
 - 規則裡的 `get()` / `exists()` 也算讀取
 
 ## 限制
