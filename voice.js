@@ -201,6 +201,13 @@
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = { parse: parse, cnNumber: cnNumber }; return; }
 
+  // 接起分段辨識結果；部分手機回傳的是累積句子，避免重複
+  function merge(a, b) {
+    if (!a) return b;
+    if (b.indexOf(a) === 0) return b;
+    return a + (/\d$/.test(a) && /^\d/.test(b) ? ' ' : '') + b;
+  }
+
   var ERRORS = {
     'not-allowed': '麥克風權限被拒絕，請到瀏覽器的網站設定開啟',
     'service-not-allowed': '這個瀏覽器或桌面版不能使用語音辨識',
@@ -236,54 +243,85 @@
   function VoiceEntry(props) {
     var R = root.React, h = R.createElement;
     var onS = R.useState(false), listening = onS[0];
-    var rec = R.useRef(null), timer = R.useRef(null), latest = R.useRef(props), row = R.useRef(null);
+    var sess = R.useRef(null), latest = R.useRef(props), row = R.useRef(null);
     var modeS = R.useState(function () { try { return root.localStorage.getItem('wt_entry_mode') === 'voice'; } catch (e) { return false; } });
     var voice = modeS[0], topS = R.useState(0);
     R.useLayoutEffect(function () { if (row.current) topS[1](row.current.parentNode.offsetTop + row.current.parentNode.offsetHeight + 8); }, [voice]);
     function choose(next) {
-      if (!next && rec.current) stop();
+      if (!next && sess.current) stop();
       modeS[1](next);
       try { root.localStorage.setItem('wt_entry_mode', next ? 'voice' : 'manual'); } catch (e) {}
     }
     latest.current = props;
 
+    // 停頓這麼久才視為講完
+    var SILENCE = 3000;
+
     function stop() {
-      clearTimeout(timer.current);
-      var r = rec.current;
-      rec.current = null;
-      if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) {} }
+      var x = sess.current;
+      sess.current = null;
+      if (x) {
+        clearTimeout(x.quiet); clearTimeout(x.limit); clearTimeout(x.backup);
+        if (x.rec) { x.rec.onresult = x.rec.onerror = x.rec.onend = null; try { x.rec.abort(); } catch (e) {} }
+      }
       onS[1](false);
     }
     R.useEffect(function () { return stop; }, []);
 
     function fail(message) { stop(); latest.current.toast(message); }
 
-    // 部分瀏覽器有介面卻沒有任何回應
-    function watch() {
-      clearTimeout(timer.current);
-      timer.current = setTimeout(function () { fail('語音辨識沒有回應，沒有記帳'); }, 10000);
+    function finalize() {
+      var x = sess.current;
+      if (!x) return;
+      var heard = merge(x.heard, x.current), now = latest.current;
+      stop();
+      if (!heard) { now.toast(ERRORS['no-speech']); return; }
+      now.onApply(parse(heard, { today: now.today, categories: now.categories, payments: now.payments }));
+    }
+
+    function finish() {
+      var x = sess.current;
+      if (!x || x.finishing) return;
+      x.finishing = true;
+      x.backup = setTimeout(finalize, 1500);
+      try { x.rec.stop(); } catch (e) { finalize(); }
+    }
+
+    // 有些瀏覽器一停頓就自己結束，還沒到秒數時接著聽
+    function listen(x, SR) {
+      var r = new SR();
+      r.lang = 'zh-TW'; r.interimResults = true; r.continuous = true;
+      r.onresult = function (e) {
+        var said = '';
+        for (var i = 0; i < e.results.length; i++) said = merge(said, e.results[i][0].transcript);
+        x.current = said;
+        if (x.finishing) return;
+        clearTimeout(x.quiet);
+        x.quiet = setTimeout(finish, SILENCE);
+      };
+      r.onerror = function (e) {
+        if (e.error === 'no-speech' || e.error === 'aborted') return;
+        fail(ERRORS[e.error] || '語音辨識失敗，沒有記帳');
+      };
+      r.onend = function () {
+        x.heard = merge(x.heard, x.current);
+        x.current = '';
+        if (x.finishing || !x.heard) { finalize(); return; }
+        try { listen(x, SR); } catch (e) { finalize(); }
+      };
+      x.rec = r;
+      r.start();
     }
 
     function toggle() {
-      if (rec.current) { fail('已取消語音記帳'); return; }
+      if (sess.current) { fail('已取消語音記帳'); return; }
       var SR = root.SpeechRecognition || root.webkitSpeechRecognition;
       if (!SR) { fail('這個瀏覽器不支援語音辨識'); return; }
-      var r = new SR(), heard = '';
-      r.lang = 'zh-TW'; r.interimResults = false; r.continuous = false;
-      r.onresult = function (e) {
-        var s = '';
-        for (var i = 0; i < e.results.length; i++) s += e.results[i][0].transcript;
-        heard = s; watch();
-      };
-      r.onerror = function (e) { fail(ERRORS[e.error] || '語音辨識失敗，沒有記帳'); };
-      r.onend = function () {
-        stop();
-        var now = latest.current;
-        if (!heard) { now.toast(ERRORS['no-speech']); return; }
-        now.onApply(parse(heard, { today: now.today, categories: now.categories, payments: now.payments }));
-      };
-      rec.current = r;
-      try { r.start(); onS[1](true); watch(); } catch (e) { fail('無法啟動語音辨識'); }
+      var x = { heard: '', current: '' };
+      sess.current = x;
+      x.quiet = setTimeout(function () { fail('語音辨識沒有回應，沒有記帳'); }, 10000);
+      x.limit = setTimeout(finish, 30000);
+      try { listen(x, SR); onS[1](true); } catch (e) { fail('無法啟動語音辨識'); }
     }
 
     var dark = document.documentElement.classList.contains('dark');
@@ -301,7 +339,7 @@
       h('button', { type: 'button', 'data-testid': 'voice-open', onClick: toggle, 'aria-label': listening ? '取消語音記帳' : '開始語音記帳',
         style: { width: '128px', height: '128px', borderRadius: '999px', fontSize: '52px', color: '#fff', background: listening ? '#E11D48' : '#7D654D', boxShadow: listening ? '0 0 0 14px rgba(225,29,72,.18)' : '0 8px 24px rgba(125,101,77,.35)' } }, '🎤'),
       h('div', { role: 'status', style: { fontSize: '17px', fontWeight: 700, color: fg } }, listening ? '聆聽中…再點一次取消' : '點麥克風開始語音記帳'),
-      h('div', { style: { fontSize: '13px', color: soft, lineHeight: 1.8 } }, '例如：「早餐原味蛋餅30(元)，備註晨間廚房」', h('br'), '講完會直接記一筆'));
+      h('div', { style: { fontSize: '13px', color: soft, lineHeight: 1.8 } }, '例如：「早餐原味蛋餅30(元)，備註晨間廚房」', h('br'), '停頓 3 秒後自動記帳'));
     return h(R.Fragment, null, switcher, panel);
   }
 
