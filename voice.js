@@ -274,7 +274,7 @@
       var x = sess.current;
       sess.current = null;
       if (x) {
-        clearTimeout(x.quiet); clearTimeout(x.limit); clearTimeout(x.backup);
+        clearTimeout(x.quiet); clearTimeout(x.limit);
         if (x.rec) { x.rec.onresult = x.rec.onerror = x.rec.onend = null; try { x.rec.abort(); } catch (e) {} }
       }
       onS[1](false);
@@ -299,25 +299,23 @@
       } catch (e) { broken(e); }
     }
 
-    function finish() {
-      var x = sess.current;
-      if (!x || x.finishing) return;
-      x.finishing = true;
-      x.backup = setTimeout(finalize, 1500);
-      try { x.rec.stop(); } catch (e) { finalize(); }
-    }
-
-    // 講完由瀏覽器自己判斷並結束，不另外延遲
+    // 定稿結果或瀏覽器結束就立刻記帳；瀏覽器遲遲不結束時，文字停止變化 1 秒就直接記
+    var QUIET = 1000;
     function listen(x, SR) {
       var r = new SR();
-      r.lang = 'zh-TW'; r.interimResults = false; r.continuous = false;
+      r.lang = 'zh-TW'; r.interimResults = true; r.continuous = false;
       r.onresult = function (e) {
-        var said = '';
-        for (var i = 0; i < e.results.length; i++) said = merge(said, e.results[i][0].transcript);
+        var said = '', done = e.results.length > 0;
+        for (var i = 0; i < e.results.length; i++) {
+          said = merge(said, e.results[i][0].transcript);
+          if (!e.results[i].isFinal) done = false;
+        }
+        var changed = said !== x.current;
         x.current = said;
-        if (x.finishing) return;
+        if (done) { finalize(); return; }
+        if (!changed) return;
         clearTimeout(x.quiet);
-        finish(); // 收到的是定稿結果，直接結束
+        x.quiet = setTimeout(finalize, QUIET);
       };
       r.onerror = function (e) {
         if (e.error === 'no-speech' || e.error === 'aborted') return;
@@ -335,7 +333,7 @@
       var x = { heard: '', current: '' };
       sess.current = x;
       x.quiet = setTimeout(function () { fail('語音辨識沒有回應，沒有記帳'); }, 10000);
-      x.limit = setTimeout(finish, 30000);
+      x.limit = setTimeout(finalize, 30000);
       try { listen(x, SR); onS[1](true); } catch (e) { fail('無法啟動語音辨識'); }
     }
 
