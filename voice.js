@@ -216,6 +216,17 @@
     return a + (/\d$/.test(a) && /^\d/.test(b) ? ' ' : '') + b;
   }
 
+  // 停頓後，有些手機只回傳新講的那一段，不能拿它蓋掉前面講過的內容。
+  // 回傳 true 代表 b 是另一段話，而不是 a 的改字或加長版。
+  function isNewPart(a, b) {
+    var x = bare(a), y = bare(b), hit = 0;
+    if (!x || !y || x.indexOf(y) === 0 || y.indexOf(x) === 0) return false;
+    if (/^([備备被倍貝背][註注住祝柱]|備忘|信用卡|刷卡|現金|付現|轉帳)/.test(y)) return !/^([備备被倍貝背][註注住祝柱]|備忘|信用卡|刷卡|現金|付現|轉帳)/.test(x);
+    if (x.length < 4) return false;
+    for (var i = 0; i < x.length - 1; i++) if (y.indexOf(x.slice(i, i + 2)) >= 0) hit++;
+    return hit * 2 < x.length - 1;
+  }
+
   var ERRORS = {
     'not-allowed': '麥克風權限被拒絕，請到瀏覽器的網站設定開啟',
     'service-not-allowed': '這個瀏覽器或桌面版不能使用語音辨識',
@@ -323,11 +334,13 @@
       r.onresult = function (e) {
         var said = '';
         for (var i = 0; i < e.results.length; i++) said = merge(said, e.results[i][0].transcript);
+        if (!said) return;
+        if (isNewPart(x.current, said)) { x.heard = merge(x.heard, x.current); x.current = ''; }
         var changed = said !== x.current && merge(x.heard, said) !== x.heard;
         x.current = said;
         if (!changed) return;
         clearTimeout(x.quiet);
-        x.quiet = setTimeout(finalize, waitFor(merge(x.heard, said)));
+        x.quiet = setTimeout(finalize, waitFor(merge(x.heard, x.current)));
       };
       r.onerror = function (e) {
         if (e.error === 'no-speech' || e.error === 'aborted') return;
