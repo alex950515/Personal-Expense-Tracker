@@ -231,19 +231,25 @@ const now={};over.forEach(o=>now[o.name]=o.amount);
 const kept={};Object.keys(seen).forEach(k=>{if(k in now)kept[k]=Math.min(seen[k],now[k])});
 if(txs&&txs.length&&JSON.stringify(kept)!==JSON.stringify(seen))save(kept);
 if(!over.some(o=>!(o.name in kept)||o.amount>kept[o.name]))return null;
-return React.createElement("div",{"data-testid":"budget-alert",className:"relative"},
-React.createElement("button",{type:"button","data-testid":"budget-alert-close","aria-label":"關閉超支提醒",onClick:()=>{save(now);redraw(n=>n+1)},style:{position:"absolute",top:0,right:0,width:"40px",height:"40px",zIndex:1},className:"text-rose-600 dark:text-rose-300"},"✕"),
-React.createElement("button",{type:"button",onClick:onOpen,style:{paddingRight:"40px"},className:"w-full text-left px-4 py-3 rounded-2xl bg-rose-50 dark:bg-rose-900/30 border border-rose-300 text-rose-700 dark:text-rose-300"},
-React.createElement("div",{className:"text-sm font-semibold"},"😭 預算超支了"),
-React.createElement("div",{className:"text-xs mt-1",style:{lineHeight:1.7}},over.slice(0,3).map(o=>React.createElement("div",{key:o.name},o.name+"超支 "+symbol+o.amount.toLocaleString())),over.length>3&&React.createElement("div",null,"另有 "+(over.length-3)+" 項，點此查看"))))}
+const h=React.createElement,rows=over.slice(0,3);
+return h("div",{"data-testid":"budget-alert",className:"relative rounded-2xl border border-rose-300 bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"},
+h("button",{type:"button",onClick:onOpen,style:{display:"flex",alignItems:"center",gap:"10px",padding:"8px 42px 8px 12px",textAlign:"left"}},
+h("span",{"aria-hidden":true,style:{fontSize:"22px",lineHeight:1}},"😭"),
+h("span",{style:{display:"block"}},
+h("span",{style:{display:"block",fontSize:"13px",fontWeight:600}},"預算超支了"),
+rows.map(o=>h("span",{key:o.name,style:{display:"block",fontSize:"12px",lineHeight:1.6}},o.name+"超支 "+symbol+o.amount.toLocaleString())),
+over.length>3&&h("span",{style:{display:"block",fontSize:"12px"}},"另有 "+(over.length-3)+" 項，點此查看"))),
+h("button",{type:"button","data-testid":"budget-alert-close","aria-label":"關閉超支提醒",onClick:()=>{save(now);redraw(n=>n+1)},style:{position:"absolute",top:0,right:0,width:"36px",height:"36px",display:"flex",alignItems:"center",justifyContent:"center"}},
+h("span",{"aria-hidden":true,style:{width:"26px",height:"26px",borderRadius:"50%",background:"rgba(225,29,72,.10)",color:"#B4637A",display:"flex",alignItems:"center",justifyContent:"center"}},
+h("svg",{width:10,height:10,viewBox:"0 0 10 10",stroke:"currentColor",strokeWidth:1.5,strokeLinecap:"round"},h("path",{d:"M2 2l6 6M8 2l-6 6"})))))}
 function HelpGuide({show}){const[q,setQ]=React.useState(""),[op,setOp]=React.useState({}),kw=q.trim().toLowerCase(),list=kw?HELP_SECTIONS.filter(s=>(s.title+s.lines.join(" ")).toLowerCase().includes(kw)):HELP_SECTIONS;
 const h=React.createElement;
 return h("div",{className:`${show?"block":"hidden"} md:block bg-white dark:bg-neutral-800 rounded-2xl border border-latte-200 dark:border-neutral-700 overflow-hidden`,"data-testid":"help-guide"},
-h("div",{className:"px-4 pt-4 pb-2 space-y-2"},
+h("div",{className:"px-3 pt-4 space-y-2",style:{paddingBottom:"8px"}},
 h("h3",{className:"hidden md:block font-bold text-base"},"使用說明"),
 h("input",{type:"search",value:q,onChange:e=>setQ(e.target.value),placeholder:"搜尋，例如：語音、預算、匯出",className:"w-full p-2.5 rounded-xl border border-latte-200 bg-latte-50 dark:bg-neutral-700 dark:border-neutral-600",style:{fontSize:"15px"}})),
 list.length===0&&h("div",{className:"text-sm text-latte-500 dark:text-neutral-400 py-4 text-center"},"找不到相關說明"),
-h("div",{className:"px-3 pb-3 space-y-2"},list.map(s=>{const isOpen=kw?true:!!op[s.title];return h("div",{key:s.title,"data-open":isOpen?"1":"0",className:"rounded-xl border border-latte-200 dark:border-neutral-700 bg-latte-50/60 dark:bg-neutral-900/30 overflow-hidden"},
+h("div",{className:"px-3 pb-3",style:{display:"flex",flexDirection:"column",gap:"8px"}},list.map(s=>{const isOpen=kw?true:!!op[s.title];return h("div",{key:s.title,"data-open":isOpen?"1":"0",className:"rounded-xl border border-latte-200 dark:border-neutral-700 bg-latte-50/60 dark:bg-neutral-900/30 overflow-hidden"},
 h("button",{type:"button","aria-expanded":isOpen,onClick:()=>setOp(o=>({...o,[s.title]:!o[s.title]})),className:"w-full flex items-center justify-between gap-2 px-4 text-left",style:{paddingTop:"14px",paddingBottom:"14px"}},
 h("span",{className:"text-latte-900 dark:text-white",style:{fontSize:"16px",fontWeight:400}},s.icon+"  "+s.title),
 h(Fe,{dir:isOpen?"up":"down",className:"w-4 h-4 shrink-0 text-latte-400"})),

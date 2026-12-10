@@ -217,6 +217,8 @@
     'no-speech': '沒有聽到聲音，沒有記帳'
   };
 
+  var SAVE_WAIT = 2500;
+
   // 聽到的結果直接存成一筆帳目
   function save(r, ctx) {
     if (r.amount === null) { ctx.toast('聽不出金額，沒有記帳，請再說一次'); return; }
@@ -235,14 +237,28 @@
     };
     var done = '已記帳：' + cat.sub + ' ' + ctx.symbol + ' ' + tx.amount.toLocaleString();
     if (ctx.demo) { ctx.onDemoSave(tx); ctx.toast(done); ctx.close(); return; }
-    return root.firebase.firestore().collection('transactions').add(tx).then(
-      function () { ctx.toast(done); ctx.close(); },
-      function (e) { ctx.toast('儲存失敗：' + e.message); });
+    var write = root.firebase.firestore().collection('transactions').add(tx);
+    return new Promise(function (resolve) {
+      var shown = false;
+      function finishUI(message) {
+        if (shown) return;
+        shown = true; clearTimeout(timer); ctx.toast(message); ctx.close(); resolve();
+      }
+      var timer = setTimeout(function () { finishUI(done + '（網路較慢，稍後同步）'); }, SAVE_WAIT);
+      write.then(
+        function () { finishUI(done); },
+        function (e) {
+          clearTimeout(timer);
+          ctx.toast('儲存失敗：' + e.message);
+          shown = true; resolve();
+        });
+    });
   }
 
   function VoiceEntry(props) {
     var R = root.React, h = R.createElement;
     var onS = R.useState(false), listening = onS[0];
+    var busyS = R.useState(false), busy = busyS[0];
     var sess = R.useRef(null), latest = R.useRef(props), row = R.useRef(null);
     var modeS = R.useState(function () { try { return root.localStorage.getItem('wt_entry_mode') === 'voice'; } catch (e) { return false; } });
     var voice = modeS[0], topS = R.useState(0);
@@ -276,7 +292,14 @@
       var heard = merge(x.heard, x.current), now = latest.current;
       stop();
       if (!heard) { now.toast(ERRORS['no-speech']); return; }
-      now.onApply(parse(heard, { today: now.today, categories: now.categories, payments: now.payments }));
+      function broken(e) { busyS[1](false); now.toast('記帳失敗：' + ((e && e.message) || e)); }
+      try {
+        var saving = now.onApply(parse(heard, { today: now.today, categories: now.categories, payments: now.payments }));
+        if (saving && saving.then) {
+          busyS[1](true);
+          saving.then(function () { busyS[1](false); }, broken);
+        }
+      } catch (e) { broken(e); }
     }
 
     function finish() {
@@ -294,8 +317,9 @@
       r.onresult = function (e) {
         var said = '';
         for (var i = 0; i < e.results.length; i++) said = merge(said, e.results[i][0].transcript);
+        var changed = said !== x.current && merge(x.heard, said) !== x.heard;
         x.current = said;
-        if (x.finishing) return;
+        if (x.finishing || !changed) return;
         clearTimeout(x.quiet);
         x.quiet = setTimeout(finish, SILENCE);
       };
@@ -336,9 +360,9 @@
     if (!voice) return switcher;
 
     var panel = h('div', { 'data-testid': 'voice-panel', style: { position: 'absolute', left: 0, right: 0, bottom: 0, top: topS[0] + 'px', zIndex: 10, background: dark ? '#171717' : '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '18px', padding: '16px', textAlign: 'center' } },
-      h('button', { type: 'button', 'data-testid': 'voice-open', onClick: toggle, 'aria-label': listening ? '取消語音記帳' : '開始語音記帳',
+      h('button', { type: 'button', 'data-testid': 'voice-open', onClick: toggle, disabled: busy, 'aria-label': listening ? '取消語音記帳' : '開始語音記帳',
         style: { width: '128px', height: '128px', borderRadius: '999px', fontSize: '52px', color: '#fff', background: listening ? '#E11D48' : '#7D654D', boxShadow: listening ? '0 0 0 14px rgba(225,29,72,.18)' : '0 8px 24px rgba(125,101,77,.35)' } }, '🎤'),
-      h('div', { role: 'status', style: { fontSize: '17px', fontWeight: 700, color: fg } }, listening ? '聆聽中…再點一次取消' : '點麥克風開始語音記帳'),
+      h('div', { role: 'status', style: { fontSize: '17px', fontWeight: 700, color: fg } }, busy ? '記帳中…' : listening ? '聆聽中…再點一次取消' : '點麥克風開始語音記帳'),
       h('div', { style: { fontSize: '13px', color: soft, lineHeight: 1.8 } }, '例如：「早餐原味蛋餅30(元)，備註晨間廚房」', h('br'), '停頓 3 秒後自動記帳'));
     return h(R.Fragment, null, switcher, panel);
   }
