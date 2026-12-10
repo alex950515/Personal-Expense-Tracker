@@ -171,7 +171,7 @@
       .replace(/[，。、！？,!?](?!\d)/g, ' ')
       .trim();
     // 「備註」之後的內容整段當備註，不參與金額與分類判斷
-    var note = '', memo = text.match(/(?:[備备被倍]\s*[註注住])(?:是|為|寫)?[\s:：]*(.*)$/);
+    var note = '', memo = text.match(/(?:[備备被倍貝背]\s*[註注住祝柱]|備忘)(?:是|為|寫)?[\s:：]*(.*)$/);
     if (memo) { note = memo[1].trim().slice(0, 100); text = text.slice(0, memo.index).trim(); }
     var d = takeDate(text, opts.today);
     var p = takePayment(d.rest, opts.payments || []);
@@ -201,10 +201,18 @@
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = { parse: parse, cnNumber: cnNumber }; return; }
 
-  // 接起分段辨識結果；部分手機回傳的是累積句子，避免重複
+  // 接起分段辨識結果。Android／三星手機常把「同一句」越傳越長，中途還會改字、改空格
+  // （一百→100），直接相接會整句重複，所以同一句的新版本要取代舊版本。
+  function bare(s) { return s.replace(/[\s，。、！？,.!?：:]/g, ''); }
   function merge(a, b) {
-    if (!a) return b;
-    if (b.indexOf(a) === 0) return b;
+    var x = bare(a), y = bare(b);
+    if (!x) return b;
+    if (!y) return a;
+    var n = 0;
+    while (n < x.length && n < y.length && x[n] === y[n]) n++;
+    if (n === x.length) return b;               // b 是 a 的加長版
+    if (n === y.length) return a;               // b 是舊的短版本
+    if (n >= 4 && n * 2 >= x.length) return b;  // 開頭大半相同：改字後的新版本
     return a + (/\d$/.test(a) && /^\d/.test(b) ? ' ' : '') + b;
   }
 
@@ -315,6 +323,7 @@
       };
       r.onerror = function (e) {
         if (e.error === 'no-speech' || e.error === 'aborted') return;
+        if (merge(x.heard, x.current)) { finalize(); return; } // 已聽到內容就照常記帳，不整句丟掉
         fail(ERRORS[e.error] || '語音辨識失敗，沒有記帳');
       };
       r.onend = function () {
