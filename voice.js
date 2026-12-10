@@ -165,6 +165,9 @@
       .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); })
       .replace(/[，。、！？,!?](?!\d)/g, ' ')
       .trim();
+    // 「備註」之後的內容整段當備註，不參與金額與分類判斷
+    var note = '', memo = text.match(/(?:備註|备注)(?:是|為|寫)?[\s:：]*(.*)$/);
+    if (memo) { note = memo[1].trim().slice(0, 100); text = text.slice(0, memo.index).trim(); }
     var d = takeDate(text, opts.today);
     var p = takePayment(d.rest, opts.payments || []);
     var a = takeAmount(p.rest);
@@ -186,7 +189,8 @@
       date: d.date,
       payment: p.payment,
       category: category,
-      item: item.slice(0, 30)
+      item: item.slice(0, 30),
+      note: note
     };
   }
 
@@ -211,7 +215,7 @@
     var tx = {
       ledger_id: ctx.ledger.id, type: type, amount: r.amount,
       major_category: cat.major, sub_category: cat.sub,
-      date: r.date || ctx.date, item_name: r.item, note: '',
+      date: r.date || ctx.date, item_name: r.item, note: r.note,
       payment_method: r.payment || ctx.payment || '現金',
       payer_id: ctx.user.uid,
       payer_nickname: (ctx.profile && ctx.profile.nickname) || (ctx.user.email ? ctx.user.email.split('@')[0] : '使用者'),
