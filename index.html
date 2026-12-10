@@ -27,7 +27,7 @@
     var iosSafari = ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|FBAN|FBAV|Line\//.test(ua);
     var dark = document.documentElement.classList.contains('dark');
     var warn = inApp;
-    var box = { padding: '14px 16px', borderRadius: '16px', textAlign: 'left', fontSize: '13px', lineHeight: 1.7,
+    var box = { position: 'relative', padding: '14px 36px 14px 16px', borderRadius: '16px', textAlign: 'left', fontSize: '13px', lineHeight: 1.7,
       background: warn ? (dark ? 'rgba(245,158,11,.12)' : '#FFF7E6') : (dark ? 'rgba(255,255,255,.06)' : '#F7F1EA'),
       border: '1px solid ' + (warn ? 'rgba(245,158,11,.45)' : (dark ? 'rgba(255,255,255,.15)' : '#E4D6C6')),
       color: dark ? '#E5E5E5' : '#4A3626' };
@@ -36,29 +36,30 @@
       return h('button', { type: 'button', onClick: onClick, style: { marginTop: '8px', marginRight: '8px', padding: '9px 16px', borderRadius: '12px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
         background: primary ? '#7D654D' : 'transparent', color: primary ? '#fff' : (dark ? '#E5E5E5' : '#7D654D'), border: primary ? 'none' : '1px solid ' + (dark ? 'rgba(255,255,255,.25)' : '#C9B49C') } }, label);
     };
-    var later = btn('稍後再說', function () { try { sessionStorage.setItem('wt_install_dismiss', '1'); } catch (x) {} tick(function (n) { return n + 1; }); }, false);
+    var closeX = h('button', { type: 'button', 'aria-label': '關閉', onClick: function () { try { sessionStorage.setItem('wt_install_dismiss', '1'); } catch (x) {} tick(function (n) { return n + 1; }); },
+      style: { position: 'absolute', top: '8px', right: '10px', width: '28px', height: '28px', lineHeight: '26px', padding: 0, border: 'none', background: 'transparent', fontSize: '20px', cursor: 'pointer', color: dark ? '#A3A3A3' : '#8A7560' } }, '×');
     var body;
     if (inApp) {
       body = [title('⚠️ 請改用瀏覽器開啟'),
         h('div', null, '你正在 LINE／社群 App 內建的瀏覽器裡。Google 登入和安裝 App 在這裡可能會失敗。請點右上角「⋯」或分享圖示，選「用預設瀏覽器開啟」（Chrome 或 Safari），再回來安裝。'),
-        btn('複製網址', function () { try { navigator.clipboard.writeText(location.href.split('#')[0]); alert('已複製網址，請貼到 Chrome 或 Safari 開啟'); } catch (x) {} }, true), later];
+        btn('複製網址', function () { try { navigator.clipboard.writeText(location.href.split('#')[0]); alert('已複製網址，請貼到 Chrome 或 Safari 開啟'); } catch (x) {} }, true)];
     } else if (window.__bip) {
       body = [title('📲 安裝成手機／桌面 App'), h('div', null, '下載後可從主畫面一鍵開啟，全螢幕使用、更像 App，也能離線查看。'),
         btn('下載 App', function () {
           var p = window.__bip; if (!p) return;
           p.prompt();
           p.userChoice.then(function (r) { if (r && r.outcome === 'accepted') { try { localStorage.setItem('wt_pwa_installed', '1'); } catch (x) {} window.__bip = null; } tick(function (n) { return n + 1; }); }, function () {});
-        }, true), later];
+        }, true)];
     } else if (ios) {
       body = iosSafari
-        ? [title('📲 加到主畫面，像 App 一樣使用'), h('div', null, '1. 點 Safari 下方的「分享」按鈕（方框加向上箭頭）。'), h('div', null, '2. 往下滑，點「加入主畫面」。'), h('div', null, '3. 點右上角「新增」，之後從主畫面開啟。'), later]
-        : [title('📲 請用 Safari 開啟後再安裝'), h('div', null, 'iPhone／iPad 目前要用 Safari 才能把網站加入主畫面。請把網址貼到 Safari，再點「分享」→「加入主畫面」。'), later];
+        ? [title('📲 加到主畫面，像 App 一樣使用'), h('div', null, '1. 點 Safari 下方的「分享」按鈕（方框加向上箭頭）。'), h('div', null, '2. 往下滑，點「加入主畫面」。'), h('div', null, '3. 點右上角「新增」，之後從主畫面開啟。')]
+        : [title('📲 請用 Safari 開啟後再安裝'), h('div', null, 'iPhone／iPad 目前要用 Safari 才能把網站加入主畫面。請把網址貼到 Safari，再點「分享」→「加入主畫面」。')];
     } else if (flagged) {
-      body = [title('✅ 你已安裝過 App'), h('div', null, '請從手機主畫面或電腦桌面的「Bill需省」圖示開啟，使用體驗更完整。'), later];
+      body = [title('✅ 你已安裝過 App'), h('div', null, '請從手機主畫面或電腦桌面的「Bill需省」圖示開啟，使用體驗更完整。')];
     } else {
-      body = [title('📲 尚未安裝成 App'), h('div', null, '請點瀏覽器右上角選單（⋮），選「安裝應用程式」或「加到主畫面」。如果你已經安裝過，請改從主畫面的圖示開啟。'), later];
+      body = [title('📲 尚未安裝成 App'), h('div', null, '請點瀏覽器右上角選單（⋮），選「安裝應用程式」或「加到主畫面」。如果你已經安裝過，請改從主畫面的圖示開啟。')];
     }
-    return h.apply(null, ['div', { style: box, 'data-testid': 'install-card' }].concat(body));
+    return h.apply(null, ['div', { style: box, 'data-testid': 'install-card' }, closeX].concat(body));
   };
 })();
 </script>
