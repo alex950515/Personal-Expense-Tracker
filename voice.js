@@ -236,8 +236,6 @@
     'no-speech': '沒有聽到聲音，沒有記帳'
   };
 
-  var SAVE_WAIT = 2500;
-
   // 聽到的結果直接存成一筆帳目
   function save(r, ctx) {
     if (r.amount === null) { ctx.toast('聽不出金額，沒有記帳，請再說一次'); return; }
@@ -257,21 +255,9 @@
     var done = '已記帳：' + cat.sub + ' ' + ctx.symbol + ' ' + tx.amount.toLocaleString();
     if (ctx.demo) { ctx.onDemoSave(tx); ctx.toast(done); ctx.close(); return; }
     var write = root.firebase.firestore().collection('transactions').add(tx);
-    return new Promise(function (resolve) {
-      var shown = false;
-      function finishUI(message) {
-        if (shown) return;
-        shown = true; clearTimeout(timer); ctx.toast(message); ctx.close(); resolve();
-      }
-      var timer = setTimeout(function () { finishUI(done + '（網路較慢，稍後同步）'); }, SAVE_WAIT);
-      write.then(
-        function () { finishUI(done); },
-        function (e) {
-          clearTimeout(timer);
-          ctx.toast('儲存失敗：' + e.message);
-          shown = true; resolve();
-        });
-    });
+    // 帳目會立刻寫進手機端，不等雲端回應就關閉視窗；真的失敗再跳提示
+    write.then(null, function (e) { ctx.toast('儲存失敗：' + e.message); });
+    ctx.toast(done); ctx.close();
   }
 
   function VoiceEntry(props) {
@@ -350,6 +336,8 @@
       r.onend = function () {
         x.heard = merge(x.heard, x.current);
         x.current = '';
+        // 已聽到金額，手機又自己停止收音（結束音效）：直接記帳，不再重開麥克風
+        if (x.heard && waitFor(x.heard) === QUIET) { finalize(); return; }
         x.again = setTimeout(function () {
           try { listen(x, SR); } catch (e) { if (x.heard) finalize(); else fail('無法啟動語音辨識'); }
         }, 150);
