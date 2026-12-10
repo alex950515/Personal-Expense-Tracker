@@ -171,7 +171,7 @@
       .replace(/[，。、！？,!?](?!\d)/g, ' ')
       .trim();
     // 「備註」之後的內容整段當備註，不參與金額與分類判斷
-    var note = '', memo = text.match(/(?:[備备被倍]\s*[註注住])(?:是|為|寫)?[\s:：]*(.*)$/);
+    var note = '', memo = text.match(/(?:[備备被倍]\s*[註注住]|附\s*[註注]|備忘錄?)(?:是|為|寫)?[\s:：]*(.*)$/);
     if (memo) { note = memo[1].trim().slice(0, 100); text = text.slice(0, memo.index).trim(); }
     var d = takeDate(text, opts.today);
     var p = takePayment(d.rest, opts.payments || []);
@@ -300,8 +300,8 @@
       } catch (e) { broken(e); }
     }
 
-    // 句子完整時，定稿或瀏覽器結束聽取就立刻記帳；還缺金額或備註內容才接著聽
-    var DONE = 1000, MORE = 3500; // 句子完整時很快記帳；還缺金額或備註內容時多等一下
+    // 一次只記一筆：聽到內容後，瀏覽器結束聽取就記帳，不再開下一段；完全沒聽到才接著聽
+    var DONE = 1000, MORE = 2500; // 句子完整時很快記帳；還缺金額或備註內容時多等一下
     function waitFor(text) { return complete(text) ? DONE : MORE; }
     function complete(text) {
       var now = latest.current;
@@ -338,7 +338,7 @@
       r.onend = function () {
         x.heard = merge(x.heard, x.current);
         x.current = '';
-        if (complete(x.heard)) { finalize(); return; }
+        if (x.heard) { finalize(); return; }
         x.again = setTimeout(function () {
           try { listen(x, SR); } catch (e) { if (x.heard) finalize(); else fail('無法啟動語音辨識'); }
         }, 150);
