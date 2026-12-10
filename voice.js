@@ -170,7 +170,13 @@
     var a = takeAmount(p.rest);
     var income = /薪水|薪資|收入|獎金|利息|退款|退稅|中獎|入帳|賺|收到|零用錢/.test(text);
     var category = findCategory(a.rest, opts.categories || [], income ? 'income' : null);
-    var item = a.rest
+    var rest = a.rest;
+    if (category) {
+      category.sub.split(/[\/、]/).concat(category.major).forEach(function (w) {
+        if (w && w !== '其他' && w !== '收入') rest = rest.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?!店)'), ' ');
+      });
+    }
+    var item = rest
       .replace(/支出|收入|花了|花費|付了|總共|一共|記帳|幫我記/g, ' ')
       .replace(/\s+/g, ' ')
       .replace(/^[\s的用付花$]+|[\s的用付花了$]+$/g, '');
@@ -221,7 +227,15 @@
   function VoiceEntry(props) {
     var R = root.React, h = R.createElement;
     var onS = R.useState(false), listening = onS[0];
-    var rec = R.useRef(null), timer = R.useRef(null), latest = R.useRef(props);
+    var rec = R.useRef(null), timer = R.useRef(null), latest = R.useRef(props), row = R.useRef(null);
+    var modeS = R.useState(function () { try { return root.localStorage.getItem('wt_entry_mode') === 'voice'; } catch (e) { return false; } });
+    var voice = modeS[0], topS = R.useState(0);
+    R.useLayoutEffect(function () { if (row.current) topS[1](row.current.parentNode.offsetTop + row.current.parentNode.offsetHeight + 8); }, [voice]);
+    function choose(next) {
+      if (!next && rec.current) stop();
+      modeS[1](next);
+      try { root.localStorage.setItem('wt_entry_mode', next ? 'voice' : 'manual'); } catch (e) {}
+    }
     latest.current = props;
 
     function stop() {
@@ -264,10 +278,22 @@
     }
 
     var dark = document.documentElement.classList.contains('dark');
-    return h('button', { type: 'button', 'data-testid': 'voice-open', onClick: toggle, 'aria-label': listening ? '取消語音記帳' : '語音記帳', 'aria-pressed': listening,
-      style: { marginLeft: 'auto', marginRight: '8px', width: listening ? 'auto' : '36px', height: '36px', padding: listening ? '0 14px' : 0, borderRadius: '999px', fontSize: listening ? '13px' : '17px', fontWeight: 700,
-        background: listening ? '#E11D48' : 'transparent', color: listening ? '#fff' : 'inherit', border: '1px solid ' + (listening ? '#E11D48' : dark ? '#404040' : '#E6DDD3') } },
-      listening ? '🎙️ 聆聽中' : '🎤');
+    var line = dark ? '#404040' : '#E6DDD3', fg = dark ? '#F5F5F5' : '#3D3126', soft = dark ? '#A3A3A3' : '#8A7560';
+    function tab(label, on, id) {
+      return h('button', { type: 'button', 'data-testid': id, 'aria-pressed': voice === on, onClick: function () { choose(on); },
+        style: { padding: '6px 12px', borderRadius: '10px', fontSize: '12px', fontWeight: 700, whiteSpace: 'nowrap',
+          background: voice === on ? '#7D654D' : 'transparent', color: voice === on ? '#fff' : soft } }, label);
+    }
+    var switcher = h('div', { ref: row, role: 'group', 'aria-label': '記帳方式', style: { display: 'flex', gap: '2px', padding: '2px', borderRadius: '12px', border: '1px solid ' + line, marginLeft: 'auto', marginRight: '8px' } },
+      tab('✍️ 手動', false, 'mode-manual'), tab('🎤 語音', true, 'mode-voice'));
+    if (!voice) return switcher;
+
+    var panel = h('div', { 'data-testid': 'voice-panel', style: { position: 'absolute', left: 0, right: 0, bottom: 0, top: topS[0] + 'px', zIndex: 10, background: dark ? '#171717' : '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '18px', padding: '16px', textAlign: 'center' } },
+      h('button', { type: 'button', 'data-testid': 'voice-open', onClick: toggle, 'aria-label': listening ? '取消語音記帳' : '開始語音記帳',
+        style: { width: '128px', height: '128px', borderRadius: '999px', fontSize: '52px', color: '#fff', background: listening ? '#E11D48' : '#7D654D', boxShadow: listening ? '0 0 0 14px rgba(225,29,72,.18)' : '0 8px 24px rgba(125,101,77,.35)' } }, '🎤'),
+      h('div', { role: 'status', style: { fontSize: '17px', fontWeight: 700, color: fg } }, listening ? '聆聽中…再點一次取消' : '點麥克風開始語音記帳'),
+      h('div', { style: { fontSize: '13px', color: soft, lineHeight: 1.8 } }, '例如：「午餐牛肉麵 150 元」', h('br'), '講完會直接記一筆'));
+    return h(R.Fragment, null, switcher, panel);
   }
 
   root.__parseVoice = parse;
