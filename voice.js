@@ -270,9 +270,6 @@
     }
     latest.current = props;
 
-    // 停頓這麼久才視為講完
-    var SILENCE = 3000;
-
     function stop() {
       var x = sess.current;
       sess.current = null;
@@ -310,29 +307,23 @@
       try { x.rec.stop(); } catch (e) { finalize(); }
     }
 
-    // 有些瀏覽器一停頓就自己結束，還沒到秒數時接著聽
+    // 講完由瀏覽器自己判斷並結束，不另外延遲
     function listen(x, SR) {
       var r = new SR();
-      r.lang = 'zh-TW'; r.interimResults = true; r.continuous = true;
+      r.lang = 'zh-TW'; r.interimResults = false; r.continuous = false;
       r.onresult = function (e) {
         var said = '';
         for (var i = 0; i < e.results.length; i++) said = merge(said, e.results[i][0].transcript);
-        var changed = said !== x.current && merge(x.heard, said) !== x.heard;
         x.current = said;
-        if (x.finishing || !changed) return;
+        if (x.finishing) return;
         clearTimeout(x.quiet);
-        x.quiet = setTimeout(finish, SILENCE);
+        finish(); // 收到的是定稿結果，直接結束
       };
       r.onerror = function (e) {
         if (e.error === 'no-speech' || e.error === 'aborted') return;
         fail(ERRORS[e.error] || '語音辨識失敗，沒有記帳');
       };
-      r.onend = function () {
-        x.heard = merge(x.heard, x.current);
-        x.current = '';
-        if (x.finishing || !x.heard) { finalize(); return; }
-        try { listen(x, SR); } catch (e) { finalize(); }
-      };
+      r.onend = finalize;
       x.rec = r;
       r.start();
     }
@@ -363,7 +354,7 @@
       h('button', { type: 'button', 'data-testid': 'voice-open', onClick: toggle, disabled: busy, 'aria-label': listening ? '取消語音記帳' : '開始語音記帳',
         style: { width: '128px', height: '128px', borderRadius: '999px', fontSize: '52px', color: '#fff', background: listening ? '#E11D48' : '#7D654D', boxShadow: listening ? '0 0 0 14px rgba(225,29,72,.18)' : '0 8px 24px rgba(125,101,77,.35)' } }, '🎤'),
       h('div', { role: 'status', style: { fontSize: '17px', fontWeight: 700, color: fg } }, busy ? '記帳中…' : listening ? '聆聽中…再點一次取消' : '點麥克風開始語音記帳'),
-      h('div', { style: { fontSize: '13px', color: soft, lineHeight: 1.8 } }, '例如：「早餐原味蛋餅30(元)，備註晨間廚房」', h('br'), '停頓 3 秒後自動記帳'));
+      h('div', { style: { fontSize: '13px', color: soft, lineHeight: 1.8 } }, '例如：「早餐原味蛋餅30(元)，備註晨間廚房」', h('br'), '講完自動記帳'));
     return h(R.Fragment, null, switcher, panel);
   }
 
