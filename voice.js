@@ -217,7 +217,7 @@
     'no-speech': '沒有聽到聲音，沒有記帳'
   };
 
-  var SAVE_WAIT = 2500;
+  var SAVE_WAIT = 300;
 
   // 聽到的結果直接存成一筆帳目
   function save(r, ctx) {
@@ -244,13 +244,14 @@
         if (shown) return;
         shown = true; clearTimeout(timer); ctx.toast(message); ctx.close(); resolve();
       }
-      var timer = setTimeout(function () { finishUI(done + '（網路較慢，稍後同步）'); }, SAVE_WAIT);
+      var timer = setTimeout(function () { finishUI(done); }, SAVE_WAIT);
       write.then(
         function () { finishUI(done); },
         function (e) {
           clearTimeout(timer);
           ctx.toast('儲存失敗：' + e.message);
           shown = true; resolve();
+          // 失敗訊息可能晚於「已記帳」出現
         });
     });
   }
@@ -299,25 +300,36 @@
       } catch (e) { broken(e); }
     }
 
-    // 依聽到的內容判斷是否講完；瀏覽器中途自己結束就接著聽，前後段落接起來
-    var DONE = 1500, MORE = 3500; // 句子完整時很快記帳；還缺金額或備註內容時多等一下
-    function waitFor(text) {
+    // 句子完整時，定稿或瀏覽器結束聽取就立刻記帳；還缺金額或備註內容才接著聽
+    var DONE = 1000, MORE = 3500; // 句子完整時很快記帳；還缺金額或備註內容時多等一下
+    function waitFor(text) { return complete(text) ? DONE : MORE; }
+    function complete(text) {
       var now = latest.current;
       var got = parse(text, { today: now.today, categories: now.categories, payments: now.payments });
       var memoEmpty = /(?:[備备被倍]\s*[註注住])(?:是|為|寫)?[\s,，:：]*$/.test(text);
-      return got.amount && !memoEmpty ? DONE : MORE;
+      return !!got.amount && !memoEmpty;
     }
     function listen(x, SR) {
       var r = new SR();
-      r.lang = 'zh-TW'; r.interimResults = true; r.continuous = true;
+      r.lang = 'zh-TW'; r.interimResults = true; r.continuous = false;
       r.onresult = function (e) {
-        var said = '';
-        for (var i = 0; i < e.results.length; i++) said = merge(said, e.results[i][0].transcript);
+        var said = '', fin = e.results.length > 0;
+        for (var i = 0; i < e.results.length; i++) {
+          said = merge(said, e.results[i][0].transcript);
+          if (!e.results[i].isFinal) fin = false;
+        }
         var changed = said !== x.current && merge(x.heard, said) !== x.heard;
         x.current = said;
+        if (fin && complete(merge(x.heard, said))) { finalize(); return; }
         if (!changed) return;
         clearTimeout(x.quiet);
         x.quiet = setTimeout(finalize, waitFor(merge(x.heard, said)));
+      };
+      // 收音結束的提示音響了：句子完整就不再等
+      r.onspeechend = r.onaudioend = function () {
+        if (!complete(merge(x.heard, x.current))) return;
+        clearTimeout(x.quiet);
+        x.quiet = setTimeout(finalize, 300);
       };
       r.onerror = function (e) {
         if (e.error === 'no-speech' || e.error === 'aborted') return;
@@ -326,6 +338,7 @@
       r.onend = function () {
         x.heard = merge(x.heard, x.current);
         x.current = '';
+        if (complete(x.heard)) { finalize(); return; }
         x.again = setTimeout(function () {
           try { listen(x, SR); } catch (e) { if (x.heard) finalize(); else fail('無法啟動語音辨識'); }
         }, 150);
