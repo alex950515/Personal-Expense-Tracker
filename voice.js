@@ -337,8 +337,9 @@
     }
 
     // 一次只記一筆：開口講過話就只聽這一段；還沒開口瀏覽器就自己結束時才重新收音
-    var DONE = 1000, MORE = 2500; // 句子完整時很快記帳；還缺金額或備註內容時多等一下
-    function waitFor(text) { return complete(text) ? DONE : MORE; }
+    var DONE = 1000, MORE = 2500; // 句子完整時很快記帳；還缺金額或正在講備註時多等一下
+    var MEMO = /[備备被倍]\s*[註注住]|附\s*[註注]|備忘/;
+    function waitFor(text) { return complete(text) && !MEMO.test(text) ? DONE : MORE; }
     function complete(text) {
       var now = latest.current;
       var got = parse(text, { today: now.today, categories: now.categories, payments: now.payments });
@@ -356,6 +357,8 @@
           // 有些安卓手機會把暫定結果標成定稿，但信心值是 0
           if (!e.results[i].isFinal || e.results[i][0].confidence === 0) fin = false;
         }
+        // 手機有時最後回傳空白，或定稿把備註整段弄丟：保留先前聽到的
+        if (!said.trim() || (MEMO.test(x.current) && !MEMO.test(said) && said.length < x.current.length)) said = x.current;
         var changed = said !== x.current && merge(x.heard, said) !== x.heard;
         x.current = said;
         if (fin && merge(x.heard, said)) { finalize(); return; } // 定稿代表講完了
@@ -363,15 +366,16 @@
         clearTimeout(x.quiet);
         x.quiet = setTimeout(finalize, waitFor(merge(x.heard, said)));
       };
-      // 收音結束的提示音響了：句子完整就不再等
+      // 收音結束的提示音響了，但定稿一直沒來時的保險
       r.onspeechend = r.onaudioend = function () {
         var text = merge(x.heard, x.current);
         if (!text) return;
         clearTimeout(x.quiet);
-        x.quiet = setTimeout(finalize, complete(text) ? 300 : 1500);
+        x.quiet = setTimeout(finalize, 1500); // 只是保險：定稿通常更早到，到了就立刻記帳
       };
       r.onerror = function (e) {
         if (e.error === 'no-speech' || e.error === 'aborted') return;
+        if (merge(x.heard, x.current)) { finalize(); return; } // 已聽到內容就照樣記帳
         fail(ERRORS[e.error] || '語音辨識失敗，沒有記帳');
       };
       r.onend = function () {
