@@ -233,7 +233,7 @@
       payer_nickname: (ctx.profile && ctx.profile.nickname) || (ctx.user.email ? ctx.user.email.split('@')[0] : '使用者'),
       created_ms: Date.now()
     };
-    var done = '已記帳：' + cat.sub + ' ' + ctx.symbol + ' ' + tx.amount.toLocaleString() + '（' + tx.date.slice(5).replace('-', '/') + '）';
+    var done = '已記帳：' + cat.sub + ' ' + ctx.symbol + ' ' + tx.amount.toLocaleString();
     if (ctx.demo) { ctx.onDemoSave(tx); ctx.toast(done); ctx.close(); return; }
     return root.firebase.firestore().collection('transactions').add(tx).then(
       function () { ctx.toast(done); ctx.close(); },
