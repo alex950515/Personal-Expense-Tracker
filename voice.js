@@ -108,6 +108,21 @@
     return { payment: null, rest: text };
   }
 
+  function paymentBySound(text, names) {
+    var words = names.map(function (n) { return [n, n]; });
+    ['現金', '信用卡', '刷卡', '轉帳', '匯款', '街口', '悠遊卡'].forEach(function (alias) {
+      PAY_ALIAS.forEach(function (pair) {
+        if (!pair[0].test(alias)) return;
+        names.forEach(function (n) { if (pair[1].test(n)) words.push([alias, n]); });
+      });
+    });
+    for (var i = 0; i < words.length; i++) {
+      var said = soundsLike(text, words[i][0]);
+      if (said) return { payment: words[i][1], said: said };
+    }
+    return null;
+  }
+
   // [說到的詞, 對應的分類名稱]
   var HINTS = [
     [/早餐|早午餐|蛋餅|飯糰|吐司/, /早餐/],
@@ -222,10 +237,18 @@
     var d = takeDate(text, opts.today);
     var p = takePayment(d.rest, opts.payments || []);
     var a = takeAmount(p.rest);
-    // 講話順序是「項目 金額 付款方式 備註」：金額後面多出來的字就是備註（「備註」兩字沒聽到也算）
-    var tail = (a.after || '').replace(/^[\s整錢元塊]+/, '').trim();
-    var head = (a.before || '').replace(/花了|花費|付了|總共|一共|支出|收入|記帳|幫我記|[\s的用付花共$]/g, '');
-    if (!note && head && tail) { note = tail.slice(0, 100); a.rest = a.before; }
+    // 金額後面的付款方式：聽錯成同音字也認得；沒設定的付款方式放進備註
+    var tail = (a.after || '').trim();
+    if (!p.payment && tail) {
+      var heardPay = paymentBySound(tail, opts.payments || []);
+      if (heardPay) {
+        p.payment = heardPay.payment;
+        a.rest = a.before + ' ' + tail.replace(heardPay.said, ' ');
+      } else if (/銀行|郵局|卡$|pay|支付|錢包/i.test(tail)) {
+        note = (tail + ' ' + note).trim().slice(0, 100);
+        a.rest = a.before;
+      }
+    }
     var income = /薪水|薪資|收入|獎金|利息|退款|退稅|中獎|入帳|賺|收到|零用錢/.test(text);
     var found = {};
     var category = findCategory(a.rest, opts.categories || [], income ? 'income' : null, found);
@@ -352,9 +375,9 @@
     }
 
     // 一次只記一筆：開口講過話就只聽這一段；還沒開口瀏覽器就自己結束時才重新收音
-    var DONE = 1500, MORE = 2500, NOTED = 600; // 備註已定稿就很快記帳；否則留時間讓您接著講備註
+    var DONE = 800, MORE = 2500; // 講完 0.8 秒就記；還缺金額或備註內容時多等一下
     var MEMO = /[備备被倍]\s*[註注住]|附\s*[註注]|備忘/;
-    function waitFor(text, fin) { return !complete(text) ? MORE : fin && MEMO.test(text) ? NOTED : DONE; }
+    function waitFor(text) { return complete(text) ? DONE : MORE; }
     function complete(text) {
       var now = latest.current;
       var got = parse(text, { today: now.today, categories: now.categories, payments: now.payments });
@@ -381,7 +404,7 @@
         x.fin = fin;
         if (!changed && !settled) return;
         clearTimeout(x.quiet);
-        x.quiet = setTimeout(finalize, waitFor(merge(x.heard, said), fin));
+        x.quiet = setTimeout(finalize, waitFor(merge(x.heard, said)));
       };
       r.onerror = function (e) {
         if (e.error === 'no-speech' || e.error === 'aborted') return;
