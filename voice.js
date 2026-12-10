@@ -113,7 +113,9 @@
     [/早餐|早午餐|蛋餅|飯糰|吐司/, /早餐/],
     [/午餐|中餐|午飯|中飯|便當/, /午餐|中餐/],
     [/晚餐|晚飯/, /晚餐/],
-    [/宵夜|消夜|點心|零食|蛋糕|餅乾/, /宵夜|點心|零食/],
+    [/冰淇淋|霜淇淋|剉冰|刨冰|雪花冰|冰棒|豆花/, /冰品/],
+    [/宵夜|消夜/, /宵夜/],
+    [/點心|零食|蛋糕|餅乾/, /點心|零食/],
     [/飲料|奶茶|紅茶|綠茶|咖啡|拿鐵|手搖|豆漿|果汁|五十嵐|50嵐/, /飲料|咖啡/],
     [/火鍋|麻辣鍋/, /火鍋/],
     [/生鮮|買菜|青菜|水果|全聯/, /生鮮|食材/],
@@ -132,7 +134,10 @@
     var pool = cats.filter(function (c) { return !typeHint || c.type === typeHint; });
     var byLength = pool.slice().sort(function (a, b) { return b.sub.length - a.sub.length; });
     var i, j, hit;
-    // 1. 直接說出子分類
+    // 1. 直接說出子分類，完整名稱優先
+    for (i = 0; i < byLength.length; i++) {
+      if (byLength[i].sub !== '其他' && text.indexOf(byLength[i].sub) >= 0) return byLength[i];
+    }
     for (i = 0; i < byLength.length; i++) {
       var parts = byLength[i].sub.split(/[\/、]/);
       for (j = 0; j < parts.length; j++) {
@@ -296,7 +301,7 @@
       h('button', { type: 'button', 'data-testid': 'voice-open', onClick: toggle, 'aria-label': listening ? '取消語音記帳' : '開始語音記帳',
         style: { width: '128px', height: '128px', borderRadius: '999px', fontSize: '52px', color: '#fff', background: listening ? '#E11D48' : '#7D654D', boxShadow: listening ? '0 0 0 14px rgba(225,29,72,.18)' : '0 8px 24px rgba(125,101,77,.35)' } }, '🎤'),
       h('div', { role: 'status', style: { fontSize: '17px', fontWeight: 700, color: fg } }, listening ? '聆聽中…再點一次取消' : '點麥克風開始語音記帳'),
-      h('div', { style: { fontSize: '13px', color: soft, lineHeight: 1.8 } }, '例如：「午餐牛肉麵 150 元」', h('br'), '講完會直接記一筆'));
+      h('div', { style: { fontSize: '13px', color: soft, lineHeight: 1.8 } }, '例如：「早餐原味蛋餅30(元)，備註晨間廚房」', h('br'), '講完會直接記一筆'));
     return h(R.Fragment, null, switcher, panel);
   }
 
