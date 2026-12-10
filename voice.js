@@ -1,0 +1,276 @@
+/* Bill需省：語音記帳。解析文字後辨識完直接存成一筆帳目。 */
+(function (root) {
+  'use strict';
+
+  var DIGIT = { 零: 0, '〇': 0, 一: 1, 二: 2, 兩: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+  var UNIT = { 十: 10, 百: 100, 千: 1000 };
+
+  // 中文數字轉阿拉伯數字，支援口語「兩百五」=250、「一萬二」=12000
+  function cnNumber(s) {
+    var total = 0, section = 0, num = 0, lastUnit = 1, zero = false;
+    for (var i = 0; i < s.length; i++) {
+      var c = s[i];
+      if (c in DIGIT) {
+        num = DIGIT[c];
+        if (num === 0) zero = true;
+      } else if (c in UNIT) {
+        section += (num || 1) * UNIT[c];
+        lastUnit = UNIT[c]; num = 0; zero = false;
+      } else if (c === '萬' || c === '万') {
+        total = (total + section + num || 1) * 10000;
+        section = 0; num = 0; lastUnit = 10000; zero = false;
+      }
+    }
+    if (num && !zero && lastUnit >= 100) num *= lastUnit / 10;
+    return total + section + num;
+  }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function iso(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function toDate(s) { var p = s.split('-'); return new Date(Date.UTC(+p[0], p[1] - 1, +p[2])); }
+  function shift(today, days) { var d = toDate(today); d.setUTCDate(d.getUTCDate() + days); return iso(d); }
+  function anyNum(s) { return /^\d+$/.test(s) ? +s : cnNumber(s); }
+
+  var N = '[\\d一二兩三四五六七八九十]{1,3}';
+
+  function takeDate(text, today) {
+    var rel = [['大前天', -3], ['前天', -2], ['昨天', -1], ['昨晚', -1], ['今天', 0], ['今晚', 0], ['今早', 0]];
+    var m = text.match(new RegExp('(?:(\\d{4})年)?(' + N + ')月(' + N + ')[日號号]?'))
+      || text.match(/(?:^|[^\d.])()(\d{1,2})\/(\d{1,2})(?![\d\/])/);
+    if (m) {
+      var y = m[1] ? +m[1] : +today.slice(0, 4), mo = anyNum(m[2]), da = anyNum(m[3]);
+      var d = new Date(Date.UTC(y, mo - 1, da));
+      if (d.getUTCMonth() === mo - 1 && d.getUTCDate() === da) {
+        if (!m[1] && iso(d) > today) d.setUTCFullYear(y - 1);
+        return { date: iso(d), rest: text.replace(m[0], ' ') };
+      }
+    }
+    m = text.match(/(上)?(?:星期|禮拜|週|周)([一二三四五六日天])/);
+    if (m) {
+      var want = '日一二三四五六'.indexOf(m[2] === '天' ? '日' : m[2]);
+      var now = toDate(today).getUTCDay();
+      var back;
+      if (m[1]) back = ((now + 6) % 7) + 7 - ((want + 6) % 7); // 上週X：以週一為一週開始
+      else back = (now - want + 7) % 7;
+      return { date: shift(today, -back), rest: text.replace(m[0], ' ') };
+    }
+    for (var i = 0; i < rel.length; i++) {
+      if (text.indexOf(rel[i][0]) >= 0) return { date: shift(today, rel[i][1]), rest: text.replace(rel[i][0], ' ') };
+    }
+    return { date: null, rest: text };
+  }
+
+  function takeAmount(text) {
+    // 店名裡的數字不是金額
+    var masked = text.replace(/7\s*-\s*(11|eleven)|五十嵐|50嵐|85度[Cc]/gi, function (s) { return new Array(s.length + 1).join('＿'); });
+    var re = /\d+(?:,\d{3})*(?:\.\d+)?(?:\s*[萬万])?|[一二兩两三四五六七八九十][零〇一二兩两三四五六七八九十百千萬万]*/g;
+    var list = [], m;
+    while ((m = re.exec(masked))) {
+      var raw = m[0], after = masked.slice(m.index + raw.length), before = masked.slice(0, m.index);
+      var money = /^\s*(元|塊|块|圓)/.exec(after);
+      var arabic = /^\d/.test(raw);
+      if (!money && /^\s*(杯|個|个|份|張|件|瓶|次|人|包|碗|顆|本|盒|號|月|日|點|歲|天|碼|樓|折|%|公升)/.test(after)) continue;
+      if (!money && !arabic && !/[十百千萬万]/.test(raw)) continue;
+      var value = arabic ? parseFloat(raw.replace(/,/g, '')) * (/[萬万]$/.test(raw) ? 10000 : 1) : cnNumber(raw);
+      if (!(value > 0)) continue;
+      var score = (money ? 4 : 0) + (/(花了?|付了?|共|總共|\$)\s*$/.test(before) ? 2 : 0) + (arabic ? 1 : 0);
+      list.push({ value: value, start: m.index, end: m.index + raw.length + (money ? money[0].length : 0), score: score });
+    }
+    if (!list.length) return { amount: null, rest: text };
+    var best = list[0];
+    for (var i = 1; i < list.length; i++) if (list[i].score >= best.score) best = list[i];
+    return { amount: Math.round(best.value * 100) / 100, rest: text.slice(0, best.start) + ' ' + text.slice(best.end) };
+  }
+
+  var PAY_ALIAS = [
+    [/刷卡|信用卡/, /信用卡/],
+    [/現金|现金|付現/, /現金/],
+    [/轉帳|匯款/, /轉帳/],
+    [/line\s*pay|賴配/i, /line\s*pay/i],
+    [/街口/, /街口/],
+    [/悠遊卡/, /悠遊/]
+  ];
+
+  function takePayment(text, names) {
+    var sorted = names.slice().sort(function (a, b) { return b.length - a.length; });
+    for (var i = 0; i < sorted.length; i++) {
+      var esc = sorted[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*');
+      var m = text.match(new RegExp('(?:用|付)?' + esc, 'i'));
+      if (m) return { payment: sorted[i], rest: text.replace(m[0], ' ') };
+    }
+    for (var j = 0; j < PAY_ALIAS.length; j++) {
+      var said = text.match(new RegExp('(?:用|付)?(?:' + PAY_ALIAS[j][0].source + ')', 'i'));
+      if (!said) continue;
+      for (var k = 0; k < names.length; k++) {
+        if (PAY_ALIAS[j][1].test(names[k])) return { payment: names[k], rest: text.replace(said[0], ' ') };
+      }
+    }
+    return { payment: null, rest: text };
+  }
+
+  // [說到的詞, 對應的分類名稱]
+  var HINTS = [
+    [/早餐|早午餐|蛋餅|飯糰|吐司/, /早餐/],
+    [/午餐|中餐|午飯|中飯|便當/, /午餐|中餐/],
+    [/晚餐|晚飯/, /晚餐/],
+    [/宵夜|消夜|點心|零食|蛋糕|餅乾/, /宵夜|點心|零食/],
+    [/飲料|奶茶|紅茶|綠茶|咖啡|拿鐵|手搖|豆漿|果汁|五十嵐|50嵐/, /飲料|咖啡/],
+    [/火鍋|麻辣鍋/, /火鍋/],
+    [/生鮮|買菜|青菜|水果|全聯/, /生鮮|食材/],
+    [/悠遊卡|儲值/, /悠遊/],
+    [/影印|列印/, /影印/],
+    [/加油|汽油|機油/, /加油|油/],
+    [/捷運|公車|火車|高鐵|計程車|uber/i, /捷運|公車|大眾|交通|高鐵|計程車/i],
+    [/停車/, /停車/],
+    [/娃娃機|夾娃娃/, /娃娃/],
+    [/電影/, /電影|娛樂/],
+    [/薪水|薪資|獎金/, /薪|獎金|收入/],
+    [/牛肉麵|拉麵|麵|飯|水餃|鍋貼|漢堡|披薩|滷味|鹹酥雞/, /吃|餐/]
+  ];
+
+  function findCategory(text, cats, typeHint) {
+    var pool = cats.filter(function (c) { return !typeHint || c.type === typeHint; });
+    var byLength = pool.slice().sort(function (a, b) { return b.sub.length - a.sub.length; });
+    var i, j, hit;
+    // 1. 直接說出子分類
+    for (i = 0; i < byLength.length; i++) {
+      var parts = byLength[i].sub.split(/[\/、]/);
+      for (j = 0; j < parts.length; j++) {
+        if (parts[j] && parts[j] !== '其他' && text.indexOf(parts[j]) >= 0) return byLength[i];
+      }
+    }
+    // 2. 常見詞彙
+    for (i = 0; i < HINTS.length; i++) {
+      if (!HINTS[i][0].test(text)) continue;
+      hit = pool.filter(function (c) { return HINTS[i][1].test(c.sub); })[0];
+      if (hit) return hit;
+    }
+    // 3. 只說出大分類，或詞彙只能對到大分類：取「其他」或第一個
+    function inMajor(test) {
+      var list = pool.filter(function (c) { return test(c.major); });
+      return list.filter(function (c) { return c.sub === '其他'; })[0] || list[0] || null;
+    }
+    hit = inMajor(function (m) { return m !== '收入' && text.indexOf(m) >= 0; });
+    if (hit) return hit;
+    for (i = 0; i < HINTS.length; i++) {
+      if (!HINTS[i][0].test(text)) continue;
+      hit = inMajor(function (m) { return HINTS[i][1].test(m); });
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  function parse(input, opts) {
+    var text = String(input || '')
+      .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); })
+      .replace(/[，。、！？,!?](?!\d)/g, ' ')
+      .trim();
+    var d = takeDate(text, opts.today);
+    var p = takePayment(d.rest, opts.payments || []);
+    var a = takeAmount(p.rest);
+    var income = /薪水|薪資|收入|獎金|利息|退款|退稅|中獎|入帳|賺|收到|零用錢/.test(text);
+    var category = findCategory(a.rest, opts.categories || [], income ? 'income' : null);
+    var item = a.rest
+      .replace(/支出|收入|花了|花費|付了|總共|一共|記帳|幫我記/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^[\s的用付花$]+|[\s的用付花了$]+$/g, '');
+    return {
+      type: category ? category.type : income ? 'income' : null,
+      amount: a.amount,
+      date: d.date,
+      payment: p.payment,
+      category: category,
+      item: item.slice(0, 30)
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { parse: parse, cnNumber: cnNumber }; return; }
+
+  var ERRORS = {
+    'not-allowed': '麥克風權限被拒絕，請到瀏覽器的網站設定開啟',
+    'service-not-allowed': '這個瀏覽器或桌面版不能使用語音辨識',
+    'language-not-supported': '這個瀏覽器不支援中文語音辨識',
+    'audio-capture': '找不到可用的麥克風',
+    'network': '語音辨識需要網路，目前連不上',
+    'no-speech': '沒有聽到聲音，沒有記帳'
+  };
+
+  // 聽到的結果直接存成一筆帳目
+  function save(r, ctx) {
+    if (r.amount === null) { ctx.toast('聽不出金額，沒有記帳，請再說一次'); return; }
+    var type = r.type || ctx.type;
+    var pool = ctx.categories.filter(function (c) { return c.type === type; });
+    var cat = r.category || pool.filter(function (c) { return c.sub === '其他'; })[0] || pool[0];
+    if (!cat) { ctx.toast('還沒有' + (type === 'income' ? '收入' : '支出') + '分類，沒有記帳'); return; }
+    var tx = {
+      ledger_id: ctx.ledger.id, type: type, amount: r.amount,
+      major_category: cat.major, sub_category: cat.sub,
+      date: r.date || ctx.date, item_name: r.item, note: '',
+      payment_method: r.payment || ctx.payment || '現金',
+      payer_id: ctx.user.uid,
+      payer_nickname: (ctx.profile && ctx.profile.nickname) || (ctx.user.email ? ctx.user.email.split('@')[0] : '使用者'),
+      created_ms: Date.now()
+    };
+    var done = '已記帳：' + cat.sub + ' ' + ctx.symbol + ' ' + tx.amount.toLocaleString() + '（' + tx.date.slice(5).replace('-', '/') + '）';
+    if (ctx.demo) { ctx.onDemoSave(tx); ctx.toast(done); ctx.close(); return; }
+    return root.firebase.firestore().collection('transactions').add(tx).then(
+      function () { ctx.toast(done); ctx.close(); },
+      function (e) { ctx.toast('儲存失敗：' + e.message); });
+  }
+
+  function VoiceEntry(props) {
+    var R = root.React, h = R.createElement;
+    var onS = R.useState(false), listening = onS[0];
+    var rec = R.useRef(null), timer = R.useRef(null), latest = R.useRef(props);
+    latest.current = props;
+
+    function stop() {
+      clearTimeout(timer.current);
+      var r = rec.current;
+      rec.current = null;
+      if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) {} }
+      onS[1](false);
+    }
+    R.useEffect(function () { return stop; }, []);
+
+    function fail(message) { stop(); latest.current.toast(message); }
+
+    // 部分瀏覽器有介面卻沒有任何回應
+    function watch() {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(function () { fail('語音辨識沒有回應，沒有記帳'); }, 10000);
+    }
+
+    function toggle() {
+      if (rec.current) { fail('已取消語音記帳'); return; }
+      var SR = root.SpeechRecognition || root.webkitSpeechRecognition;
+      if (!SR) { fail('這個瀏覽器不支援語音辨識'); return; }
+      var r = new SR(), heard = '';
+      r.lang = 'zh-TW'; r.interimResults = false; r.continuous = false;
+      r.onresult = function (e) {
+        var s = '';
+        for (var i = 0; i < e.results.length; i++) s += e.results[i][0].transcript;
+        heard = s; watch();
+      };
+      r.onerror = function (e) { fail(ERRORS[e.error] || '語音辨識失敗，沒有記帳'); };
+      r.onend = function () {
+        stop();
+        var now = latest.current;
+        if (!heard) { now.toast(ERRORS['no-speech']); return; }
+        now.onApply(parse(heard, { today: now.today, categories: now.categories, payments: now.payments }));
+      };
+      rec.current = r;
+      try { r.start(); onS[1](true); watch(); } catch (e) { fail('無法啟動語音辨識'); }
+    }
+
+    var dark = document.documentElement.classList.contains('dark');
+    return h('button', { type: 'button', 'data-testid': 'voice-open', onClick: toggle, 'aria-label': listening ? '取消語音記帳' : '語音記帳', 'aria-pressed': listening,
+      style: { marginLeft: 'auto', marginRight: '8px', width: listening ? 'auto' : '36px', height: '36px', padding: listening ? '0 14px' : 0, borderRadius: '999px', fontSize: listening ? '13px' : '17px', fontWeight: 700,
+        background: listening ? '#E11D48' : 'transparent', color: listening ? '#fff' : 'inherit', border: '1px solid ' + (listening ? '#E11D48' : dark ? '#404040' : '#E6DDD3') } },
+      listening ? '🎙️ 聆聽中' : '🎤');
+  }
+
+  root.__parseVoice = parse;
+  root.__VoiceEntry = VoiceEntry;
+  root.__voiceSave = save;
+})(typeof window !== 'undefined' ? window : this);
