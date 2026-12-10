@@ -259,6 +259,7 @@
     var R = root.React, h = R.createElement;
     var onS = R.useState(false), listening = onS[0];
     var busyS = R.useState(false), busy = busyS[0];
+    var readyS = R.useState(false), ready = readyS[0];
     var sess = R.useRef(null), latest = R.useRef(props), row = R.useRef(null);
     var modeS = R.useState(function () { try { return root.localStorage.getItem('wt_entry_mode') === 'voice'; } catch (e) { return false; } });
     var voice = modeS[0], topS = R.useState(0);
@@ -274,7 +275,7 @@
       var x = sess.current;
       sess.current = null;
       if (x) {
-        clearTimeout(x.quiet); clearTimeout(x.limit);
+        clearTimeout(x.quiet); clearTimeout(x.limit); clearTimeout(x.again); clearTimeout(x.warm);
         if (x.rec) { x.rec.onresult = x.rec.onerror = x.rec.onend = null; try { x.rec.abort(); } catch (e) {} }
       }
       onS[1](false);
@@ -286,7 +287,7 @@
     function finalize() {
       var x = sess.current;
       if (!x) return;
-      var heard = merge(x.heard, x.current), now = latest.current;
+      var heard = x.current, now = latest.current;
       stop();
       if (!heard) { now.toast(ERRORS['no-speech']); return; }
       function broken(e) { busyS[1](false); now.toast('記帳失敗：' + ((e && e.message) || e)); }
@@ -299,21 +300,19 @@
       } catch (e) { broken(e); }
     }
 
-    // 定稿結果或瀏覽器結束就立刻記帳；瀏覽器遲遲不結束時，文字停止變化 1 秒就直接記
-    var QUIET = 1000;
+    // 文字停止變化 1.5 秒就記帳；還沒聽到任何字時瀏覽器自己結束，就接著聽
+    var QUIET = 1500;
     function listen(x, SR) {
       var r = new SR();
-      r.lang = 'zh-TW'; r.interimResults = true; r.continuous = false;
+      r.lang = 'zh-TW'; r.interimResults = true; r.continuous = true;
+      function ready() { if (sess.current === x) readyS[1](true); }
+      r.onstart = r.onaudiostart = ready;
       r.onresult = function (e) {
-        var said = '', done = e.results.length > 0;
-        for (var i = 0; i < e.results.length; i++) {
-          said = merge(said, e.results[i][0].transcript);
-          if (!e.results[i].isFinal) done = false;
-        }
-        var changed = said !== x.current;
+        ready();
+        var said = '';
+        for (var i = 0; i < e.results.length; i++) said = merge(said, e.results[i][0].transcript);
+        if (said === x.current) return;
         x.current = said;
-        if (done) { finalize(); return; }
-        if (!changed) return;
         clearTimeout(x.quiet);
         x.quiet = setTimeout(finalize, QUIET);
       };
@@ -321,7 +320,12 @@
         if (e.error === 'no-speech' || e.error === 'aborted') return;
         fail(ERRORS[e.error] || '語音辨識失敗，沒有記帳');
       };
-      r.onend = finalize;
+      r.onend = function () {
+        if (x.current) { finalize(); return; }
+        x.again = setTimeout(function () {
+          try { listen(x, SR); } catch (e) { fail('無法啟動語音辨識'); }
+        }, 150);
+      };
       x.rec = r;
       r.start();
     }
@@ -330,9 +334,11 @@
       if (sess.current) { fail('已取消語音記帳'); return; }
       var SR = root.SpeechRecognition || root.webkitSpeechRecognition;
       if (!SR) { fail('這個瀏覽器不支援語音辨識'); return; }
-      var x = { heard: '', current: '' };
+      var x = { current: '' };
+      readyS[1](false);
+      x.warm = setTimeout(function () { readyS[1](true); }, 1200); // 有些瀏覽器不回報已開始收音
       sess.current = x;
-      x.quiet = setTimeout(function () { fail('語音辨識沒有回應，沒有記帳'); }, 10000);
+      x.quiet = setTimeout(function () { fail(ERRORS['no-speech']); }, 10000);
       x.limit = setTimeout(finalize, 30000);
       try { listen(x, SR); onS[1](true); } catch (e) { fail('無法啟動語音辨識'); }
     }
@@ -351,7 +357,7 @@
     var panel = h('div', { 'data-testid': 'voice-panel', style: { position: 'absolute', left: 0, right: 0, bottom: 0, top: topS[0] + 'px', zIndex: 10, background: dark ? '#171717' : '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '18px', padding: '16px', textAlign: 'center' } },
       h('button', { type: 'button', 'data-testid': 'voice-open', onClick: toggle, disabled: busy, 'aria-label': listening ? '取消語音記帳' : '開始語音記帳',
         style: { width: '128px', height: '128px', borderRadius: '999px', fontSize: '52px', color: '#fff', background: listening ? '#E11D48' : '#7D654D', boxShadow: listening ? '0 0 0 14px rgba(225,29,72,.18)' : '0 8px 24px rgba(125,101,77,.35)' } }, '🎤'),
-      h('div', { role: 'status', style: { fontSize: '17px', fontWeight: 700, color: fg } }, busy ? '記帳中…' : listening ? '聆聽中…再點一次取消' : '點麥克風開始語音記帳'),
+      h('div', { role: 'status', style: { fontSize: '17px', fontWeight: 700, color: fg } }, busy ? '記帳中…' : listening ? (ready ? '請說話…再點一次取消' : '麥克風準備中…') : '點麥克風開始語音記帳'),
       h('div', { style: { fontSize: '13px', color: soft, lineHeight: 1.8 } }, '例如：「早餐原味蛋餅30(元)，備註晨間廚房」', h('br'), '講完自動記帳'));
     return h(R.Fragment, null, switcher, panel);
   }
