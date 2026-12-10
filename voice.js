@@ -79,7 +79,7 @@
     if (!list.length) return { amount: null, rest: text };
     var best = list[0];
     for (var i = 1; i < list.length; i++) if (list[i].score >= best.score) best = list[i];
-    return { amount: Math.round(best.value * 100) / 100, rest: text.slice(0, best.start) + ' ' + text.slice(best.end) };
+    return { amount: Math.round(best.value * 100) / 100, before: text.slice(0, best.start), after: text.slice(best.end), rest: text.slice(0, best.start) + ' ' + text.slice(best.end) };
   }
 
   var PAY_ALIAS = [
@@ -208,9 +208,24 @@
     // 「備註」之後的內容整段當備註，不參與金額與分類判斷
     var note = '', memo = text.match(/(?:[備备被倍]\s*[註注住]|附\s*[註注]|備忘錄?)(?:是|為|寫)?[\s:：]*(.*)$/);
     if (memo) { note = memo[1].trim().slice(0, 100); text = text.slice(0, memo.index).trim(); }
+    // 「備註」被聽成其他同音字（只認金額數字後面的，避免誤判項目名稱）
+    if (!memo) {
+      for (var q = 1; q + 1 < text.length; q++) {
+        var first = SOUND[text.charAt(q)], second = SOUND[text.charAt(q + 1)];
+        if (first === 'bei' && text.charAt(q) !== '杯' && (second === 'zhu' || second === 'zu') && /[\d元塊十百]/.test(text.slice(0, q))) {
+          note = text.slice(q + 2).replace(/^[\s:：]+/, '').trim().slice(0, 100);
+          text = text.slice(0, q).trim();
+          break;
+        }
+      }
+    }
     var d = takeDate(text, opts.today);
     var p = takePayment(d.rest, opts.payments || []);
     var a = takeAmount(p.rest);
+    // 講話順序是「項目 金額 付款方式 備註」：金額後面多出來的字就是備註（「備註」兩字沒聽到也算）
+    var tail = (a.after || '').replace(/^[\s整錢元塊]+/, '').trim();
+    var head = (a.before || '').replace(/花了|花費|付了|總共|一共|支出|收入|記帳|幫我記|[\s的用付花共$]/g, '');
+    if (!note && head && tail) { note = tail.slice(0, 100); a.rest = a.before; }
     var income = /薪水|薪資|收入|獎金|利息|退款|退稅|中獎|入帳|賺|收到|零用錢/.test(text);
     var found = {};
     var category = findCategory(a.rest, opts.categories || [], income ? 'income' : null, found);
@@ -337,9 +352,9 @@
     }
 
     // 一次只記一筆：開口講過話就只聽這一段；還沒開口瀏覽器就自己結束時才重新收音
-    var DONE = 1000, MORE = 2500; // 句子完整時很快記帳；還缺金額或正在講備註時多等一下
+    var DONE = 1500, MORE = 2500, NOTED = 600; // 備註已定稿就很快記帳；否則留時間讓您接著講備註
     var MEMO = /[備备被倍]\s*[註注住]|附\s*[註注]|備忘/;
-    function waitFor(text) { return complete(text) && !MEMO.test(text) ? DONE : MORE; }
+    function waitFor(text, fin) { return !complete(text) ? MORE : fin && MEMO.test(text) ? NOTED : DONE; }
     function complete(text) {
       var now = latest.current;
       var got = parse(text, { today: now.today, categories: now.categories, payments: now.payments });
@@ -348,7 +363,7 @@
     }
     function listen(x, SR) {
       var r = new SR();
-      r.lang = 'zh-TW'; r.interimResults = true; r.continuous = false;
+      r.lang = 'zh-TW'; r.interimResults = true; r.continuous = true;
       r.onspeechstart = function () { x.spoke = true; };
       r.onresult = function (e) {
         var said = '', fin = e.results.length > 0;
@@ -361,17 +376,12 @@
         if (!said.trim() || (MEMO.test(x.current) && !MEMO.test(said) && said.length < x.current.length)) said = x.current;
         var changed = said !== x.current && merge(x.heard, said) !== x.heard;
         x.current = said;
-        if (fin && merge(x.heard, said)) { finalize(); return; } // 定稿代表講完了
-        if (!changed) return;
+        // 定稿不代表講完（後面可能還有備註），一律等一小段沒有新內容
+        var settled = fin && !x.fin;
+        x.fin = fin;
+        if (!changed && !settled) return;
         clearTimeout(x.quiet);
-        x.quiet = setTimeout(finalize, waitFor(merge(x.heard, said)));
-      };
-      // 收音結束的提示音響了，但定稿一直沒來時的保險
-      r.onspeechend = r.onaudioend = function () {
-        var text = merge(x.heard, x.current);
-        if (!text) return;
-        clearTimeout(x.quiet);
-        x.quiet = setTimeout(finalize, 1500); // 只是保險：定稿通常更早到，到了就立刻記帳
+        x.quiet = setTimeout(finalize, waitFor(merge(x.heard, said), fin));
       };
       r.onerror = function (e) {
         if (e.error === 'no-speech' || e.error === 'aborted') return;
