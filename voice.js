@@ -308,9 +308,9 @@
       } catch (e) { broken(e); }
     }
 
-    // 聽到金額後 1.2 秒沒有新的辨識結果就停止收音並記帳（手機回傳常延遲，太短會漏掉備註）；還沒聽到金額時最多等 5 秒。
+    // 聽到金額後 1.2 秒沒有新的辨識結果就停止收音並記帳（手機回傳常延遲，太短會漏掉備註）；還沒聽到金額時最多等 3 秒；開麥克風後 5 秒沒聲音就關閉。
     // 瀏覽器中途自己結束就接著聽，前後段落接起來
-    var QUIET = 1200, FLUSH = 1000, NO_AMOUNT = 5000, UNFINISHED = 3000;
+    var QUIET = 1200, FLUSH = 1000, NO_AMOUNT = 3000, UNFINISHED = 3000;
     function waitFor(heard) {
       var now = latest.current;
       var r = parse(heard, { today: now.today, categories: now.categories, payments: now.payments });
@@ -371,7 +371,7 @@
       if (!SR) { fail('這個瀏覽器不支援語音辨識'); return; }
       var x = { heard: '', current: '' };
       sess.current = x;
-      x.quiet = setTimeout(function () { fail(ERRORS['no-speech']); }, 10000);
+      x.quiet = setTimeout(function () { fail(ERRORS['no-speech']); }, 5000);
       x.limit = setTimeout(wrapUp, 30000);
       try { listen(x, SR); onS[1](true); } catch (e) { fail('無法啟動語音辨識'); }
     }
