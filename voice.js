@@ -329,7 +329,7 @@
     var R = root.React, h = R.createElement;
     var onS = R.useState(false), listening = onS[0];
     var busyS = R.useState(false), busy = busyS[0];
-    var phaseS = R.useState(''), phase = phaseS[0]; // 'wait' 已聽到金額、'saving' 收尾中
+    var phaseS = R.useState(''), phase = phaseS[0]; // 'saving' 放開後收尾中
     var sess = R.useRef(null), latest = R.useRef(props), row = R.useRef(null);
     var modeS = R.useState(function () { try { return root.localStorage.getItem('wt_entry_mode') === 'voice'; } catch (e) { return false; } });
     var voice = modeS[0], topS = R.useState(0);
@@ -345,7 +345,7 @@
       var x = sess.current;
       sess.current = null;
       if (x) {
-        clearTimeout(x.quiet); clearTimeout(x.limit); clearTimeout(x.again);
+        clearTimeout(x.limit); clearTimeout(x.again);
         if (x.rec) { x.rec.onresult = x.rec.onerror = x.rec.onend = null; try { x.rec.abort(); } catch (e) {} }
       }
       onS[1](false);
@@ -371,16 +371,9 @@
       } catch (e) { broken(e); }
     }
 
-    // 聽到金額後 1.2 秒沒有新的辨識結果就停止收音並記帳（手機回傳常延遲，太短會漏掉備註）；還沒聽到金額時最多等 3 秒；開麥克風後 5 秒沒聲音就關閉。
-    // 瀏覽器中途自己結束就接著聽，前後段落接起來
-    var QUIET = 1200, FLUSH = 1000, NO_AMOUNT = 3000, UNFINISHED = 3000, NOTE = 6000; // NOTE：講備註時以手機偵測到講完（收音結束）為準，6 秒只是保險
-    function waitFor(heard) {
-      var now = latest.current;
-      var r = parse(heard, { today: now.today, categories: now.categories, payments: now.payments });
-      if (r.amount === null) return NO_AMOUNT;
-      // 剛說完「備註」「用」，內容還沒講，多等一下
-      return /([備备]\s*[註注]|備忘|用)[\s，,：:是為]*$/.test(heard) ? UNFINISHED : r.note ? NOTE : QUIET;
-    }
+    // 按住麥克風說話、放開記帳：什麼時候講完由使用者決定，中途停頓不會自動結束。
+    // FLUSH：放開後最多等手機把字送完；LIMIT：沒收到放開事件時的保險
+    var FLUSH = 2500, LIMIT = 60000, TAP = 400;
     // 用 stop() 而不是直接中斷，讓手機把已經收到、還沒回傳的字送完再記帳
     function wrapUp() {
       var x = sess.current;
@@ -388,7 +381,7 @@
       if (!x.rec) { finalize(); return; }
       x.stopping = true;
       phaseS[1]('saving');
-      clearTimeout(x.quiet); clearTimeout(x.limit);
+      clearTimeout(x.limit); clearTimeout(x.again);
       x.limit = setTimeout(finalize, FLUSH); // 手機沒有回應時的保險
       try { x.rec.stop(); } catch (e) { finalize(); }
     }
@@ -400,13 +393,7 @@
         for (var i = 0; i < e.results.length; i++) said = merge(said, e.results[i][0].transcript);
         if (!said) return;
         if (isNewPart(x.current, said)) { x.heard = merge(x.heard, x.current); x.current = ''; }
-        var changed = said !== x.current && merge(x.heard, said) !== x.heard;
         x.current = said;
-        if (!changed || x.stopping) return;
-        clearTimeout(x.quiet);
-        var wait = waitFor(merge(x.heard, x.current));
-        phaseS[1](wait === QUIET ? 'wait' : wait === NOTE ? 'note' : '');
-        x.quiet = setTimeout(wrapUp, wait);
       };
       r.onerror = function (e) {
         if (e.error === 'no-speech' || e.error === 'aborted') return;
@@ -418,9 +405,7 @@
         x.current = '';
         x.rec = null;
         if (x.stopping) { finalize(); return; }
-        // 已聽到金額，手機又自己停止收音（結束音效）：直接記帳，不再重開麥克風
-        var rest = x.heard ? waitFor(x.heard) : 0;
-        if (rest === QUIET || rest === NOTE) { finalize(); return; }
+        // 手機自己中斷收音，但手指還按著：接著聽
         x.again = setTimeout(function () {
           try { listen(x, SR); } catch (e) { if (x.heard) finalize(); else fail('無法啟動語音辨識'); }
         }, 150);
@@ -429,17 +414,23 @@
       r.start();
     }
 
-    function toggle() {
-      if (sess.current) { fail('已取消語音記帳'); return; }
+    function press() {
+      if (sess.current) return;
       var SR = root.SpeechRecognition || root.webkitSpeechRecognition;
       if (!SR) { fail('這個瀏覽器不支援語音辨識'); return; }
-      var x = { heard: '', current: '' };
+      var x = { heard: '', current: '', since: Date.now() };
       sess.current = x;
-      x.quiet = setTimeout(function () { fail(ERRORS['no-speech']); }, 5000);
-      x.limit = setTimeout(wrapUp, 30000);
+      x.limit = setTimeout(wrapUp, LIMIT);
       try { listen(x, SR); onS[1](true); } catch (e) { fail('無法啟動語音辨識'); }
     }
-
+    function release() {
+      var x = sess.current;
+      if (!x || x.stopping) return;
+      // 只點一下、還沒說話
+      if (Date.now() - x.since < TAP && !x.heard && !x.current) { fail('請按住麥克風說話，放開就記帳'); return; }
+      wrapUp();
+    }
+    function isKey(e) { return e.key === ' ' || e.key === 'Enter'; }
     var dark = document.documentElement.classList.contains('dark');
     var line = dark ? '#404040' : '#E6DDD3', fg = dark ? '#F5F5F5' : '#3D3126', soft = dark ? '#A3A3A3' : '#8A7560';
     function tab(label, on, id) {
@@ -452,10 +443,21 @@
     if (!voice) return switcher;
 
     var panel = h('div', { 'data-testid': 'voice-panel', style: { position: 'absolute', left: 0, right: 0, bottom: 0, top: topS[0] + 'px', zIndex: 10, background: dark ? '#171717' : '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '18px', padding: '16px', textAlign: 'center' } },
-      h('button', { type: 'button', 'data-testid': 'voice-open', onClick: toggle, disabled: busy, 'aria-label': listening ? '取消語音記帳' : '開始語音記帳',
-        style: { width: '128px', height: '128px', borderRadius: '999px', fontSize: '52px', color: '#fff', background: listening ? '#E11D48' : '#7D654D', boxShadow: listening ? '0 0 0 14px rgba(225,29,72,.18)' : '0 8px 24px rgba(125,101,77,.35)' } }, '🎤'),
-      h('div', { role: 'status', style: { fontSize: '17px', fontWeight: 700, color: fg } }, busy || phase === 'saving' ? '記帳中…' : phase === 'wait' ? '收到金額！要備註請接著說' : phase === 'note' ? '備註聆聽中…講完停一下就記帳' : listening ? '聆聽中…再點一次取消' : '點麥克風開始語音記帳'),
-      h('div', { style: { fontSize: '13px', color: soft, lineHeight: 1.8 } }, '例如：「早餐原味蛋餅30(元)，備註晨間廚房」', h('br'), '說完金額停頓一下就記帳'));
+      h('button', { type: 'button', 'data-testid': 'voice-open', disabled: busy, 'aria-label': '按住說話，放開記帳',
+        onPointerDown: function (e) {
+          if (e.button) return;
+          e.preventDefault();
+          // 手指滑出按鈕仍收得到放開事件
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+          press();
+        },
+        onPointerUp: release, onPointerCancel: release,
+        onKeyDown: function (e) { if (isKey(e)) { e.preventDefault(); if (!e.repeat) press(); } },
+        onKeyUp: function (e) { if (isKey(e)) { e.preventDefault(); release(); } },
+        onContextMenu: function (e) { e.preventDefault(); },
+        style: { width: '128px', height: '128px', borderRadius: '999px', fontSize: '52px', color: '#fff', background: listening ? '#E11D48' : '#7D654D', boxShadow: listening ? '0 0 0 14px rgba(225,29,72,.18)' : '0 8px 24px rgba(125,101,77,.35)', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } }, '🎤'),
+      h('div', { role: 'status', style: { fontSize: '17px', fontWeight: 700, color: fg } }, busy || phase === 'saving' ? '記帳中…' : listening ? '錄音中…放開就記帳' : '按住麥克風說話'),
+      h('div', { style: { fontSize: '13px', color: soft, lineHeight: 1.8 } }, '例如：「早餐原味蛋餅30(元)，備註晨間廚房」', h('br'), '按住說話，講完再放開'));
     return h(R.Fragment, null, switcher, panel);
   }
 
