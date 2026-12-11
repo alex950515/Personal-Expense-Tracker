@@ -373,7 +373,7 @@
 
     // 聽到金額後 1.2 秒沒有新的辨識結果就停止收音並記帳（手機回傳常延遲，太短會漏掉備註）；還沒聽到金額時最多等 3 秒；開麥克風後 5 秒沒聲音就關閉。
     // 瀏覽器中途自己結束就接著聽，前後段落接起來
-    var QUIET = 1200, FLUSH = 1000, NO_AMOUNT = 3000, UNFINISHED = 3000, NOTE = 2000; // NOTE：正在講備註時多等一下
+    var QUIET = 1200, FLUSH = 1000, NO_AMOUNT = 3000, UNFINISHED = 3000, NOTE = 6000; // NOTE：講備註時以手機偵測到講完（收音結束）為準，6 秒只是保險
     function waitFor(heard) {
       var now = latest.current;
       var r = parse(heard, { today: now.today, categories: now.categories, payments: now.payments });
@@ -405,7 +405,7 @@
         if (!changed || x.stopping) return;
         clearTimeout(x.quiet);
         var wait = waitFor(merge(x.heard, x.current));
-        phaseS[1](wait === QUIET || wait === NOTE ? 'wait' : '');
+        phaseS[1](wait === QUIET ? 'wait' : wait === NOTE ? 'note' : '');
         x.quiet = setTimeout(wrapUp, wait);
       };
       r.onerror = function (e) {
@@ -454,7 +454,7 @@
     var panel = h('div', { 'data-testid': 'voice-panel', style: { position: 'absolute', left: 0, right: 0, bottom: 0, top: topS[0] + 'px', zIndex: 10, background: dark ? '#171717' : '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '18px', padding: '16px', textAlign: 'center' } },
       h('button', { type: 'button', 'data-testid': 'voice-open', onClick: toggle, disabled: busy, 'aria-label': listening ? '取消語音記帳' : '開始語音記帳',
         style: { width: '128px', height: '128px', borderRadius: '999px', fontSize: '52px', color: '#fff', background: listening ? '#E11D48' : '#7D654D', boxShadow: listening ? '0 0 0 14px rgba(225,29,72,.18)' : '0 8px 24px rgba(125,101,77,.35)' } }, '🎤'),
-      h('div', { role: 'status', style: { fontSize: '17px', fontWeight: 700, color: fg } }, busy || phase === 'saving' ? '記帳中…' : phase === 'wait' ? '收到金額！要備註請接著說' : listening ? '聆聽中…再點一次取消' : '點麥克風開始語音記帳'),
+      h('div', { role: 'status', style: { fontSize: '17px', fontWeight: 700, color: fg } }, busy || phase === 'saving' ? '記帳中…' : phase === 'wait' ? '收到金額！要備註請接著說' : phase === 'note' ? '備註聆聽中…講完停一下就記帳' : listening ? '聆聽中…再點一次取消' : '點麥克風開始語音記帳'),
       h('div', { style: { fontSize: '13px', color: soft, lineHeight: 1.8 } }, '例如：「早餐原味蛋餅30(元)，備註晨間廚房」', h('br'), '說完金額停頓一下就記帳'));
     return h(R.Fragment, null, switcher, panel);
   }
