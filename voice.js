@@ -442,7 +442,7 @@
       tab('✍️ 手動', false, 'mode-manual'), tab('🎤 語音', true, 'mode-voice'));
     if (!voice) return switcher;
 
-    var panel = h('div', { 'data-testid': 'voice-panel', style: { position: 'absolute', left: 0, right: 0, bottom: 0, top: topS[0] + 'px', zIndex: 10, background: dark ? '#171717' : '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '18px', padding: '16px', textAlign: 'center' } },
+    var panel = h('div', { 'data-testid': 'voice-panel', style: { position: 'absolute', left: 0, right: 0, bottom: 0, top: topS[0] + 'px', zIndex: 10, background: dark ? '#171717' : '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '18px', padding: '16px', paddingTop: '14vh', textAlign: 'center' } },
       h('button', { type: 'button', 'data-testid': 'voice-open', disabled: busy, 'aria-label': '按住說話，放開記帳',
         onPointerDown: function (e) {
           if (e.button) return;
