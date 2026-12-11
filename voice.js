@@ -373,13 +373,13 @@
 
     // 聽到金額後 1.2 秒沒有新的辨識結果就停止收音並記帳（手機回傳常延遲，太短會漏掉備註）；還沒聽到金額時最多等 3 秒；開麥克風後 5 秒沒聲音就關閉。
     // 瀏覽器中途自己結束就接著聽，前後段落接起來
-    var QUIET = 1200, FLUSH = 1000, NO_AMOUNT = 3000, UNFINISHED = 3000;
+    var QUIET = 1200, FLUSH = 1000, NO_AMOUNT = 3000, UNFINISHED = 3000, NOTE = 2000; // NOTE：正在講備註時多等一下
     function waitFor(heard) {
       var now = latest.current;
       var r = parse(heard, { today: now.today, categories: now.categories, payments: now.payments });
       if (r.amount === null) return NO_AMOUNT;
       // 剛說完「備註」「用」，內容還沒講，多等一下
-      return /([備备]\s*[註注]|備忘|用)[\s，,：:是為]*$/.test(heard) ? UNFINISHED : QUIET;
+      return /([備备]\s*[註注]|備忘|用)[\s，,：:是為]*$/.test(heard) ? UNFINISHED : r.note ? NOTE : QUIET;
     }
     // 用 stop() 而不是直接中斷，讓手機把已經收到、還沒回傳的字送完再記帳
     function wrapUp() {
@@ -405,7 +405,7 @@
         if (!changed || x.stopping) return;
         clearTimeout(x.quiet);
         var wait = waitFor(merge(x.heard, x.current));
-        phaseS[1](wait === QUIET ? 'wait' : '');
+        phaseS[1](wait === QUIET || wait === NOTE ? 'wait' : '');
         x.quiet = setTimeout(wrapUp, wait);
       };
       r.onerror = function (e) {
@@ -419,7 +419,8 @@
         x.rec = null;
         if (x.stopping) { finalize(); return; }
         // 已聽到金額，手機又自己停止收音（結束音效）：直接記帳，不再重開麥克風
-        if (x.heard && waitFor(x.heard) === QUIET) { finalize(); return; }
+        var rest = x.heard ? waitFor(x.heard) : 0;
+        if (rest === QUIET || rest === NOTE) { finalize(); return; }
         x.again = setTimeout(function () {
           try { listen(x, SR); } catch (e) { if (x.heard) finalize(); else fail('無法啟動語音辨識'); }
         }, 150);
