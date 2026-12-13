@@ -507,8 +507,11 @@
       onPointerUp: up, onPointerCancel: up,
       onClick: function () { if (held.current) { held.current = false; return; } latest.current.onTap(); },
       onContextMenu: function (e) { e.preventDefault(); },
-      style: { touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }
-    }, '+ 記帳');
+      style: { touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', flexDirection: 'column', lineHeight: 1.35 }
+    }, h('span', null, '+ 記帳'),
+      // 只有首頁能長按；不支援語音辨識的瀏覽器不顯示提示
+      props.enabled && (root.SpeechRecognition || root.webkitSpeechRecognition)
+        ? h('span', { 'data-testid': 'hold-hint', style: { fontSize: '11px', fontWeight: 500, opacity: .85 } }, '長按說話') : null);
     var saving = hold.busy || hold.phase === 'saving';
     var overlay = (hold.listening || saving) && root.ReactDOM.createPortal(h('div', { 'data-testid': 'voice-hold', role: 'status',
       style: { position: 'fixed', left: '16px', right: '16px', bottom: '130px', zIndex: 45, pointerEvents: 'none', margin: '0 auto', maxWidth: '360px', padding: '18px', borderRadius: '20px', textAlign: 'center', color: '#fff', background: 'rgba(40,32,24,.93)', boxShadow: '0 10px 30px rgba(0,0,0,.3)' } },
