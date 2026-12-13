@@ -90,7 +90,8 @@ async function saveEdit(){const{g}=edit,x=g.head;if(!edit.title.trim()){s("請�
 let exp=x.expires_ms||null;if(edit.date!==__dateStr(x.expires_ms)){exp=edit.date?__endOfDay(edit.date):null;if(exp&&exp<Date.now()){s("到期日不能早於今天");return}}
 const active=isExp(x)&&!(exp&&exp<Date.now())?true:!!x.active;
 const patch={title:edit.title.trim(),body:edit.body.trim(),level:edit.level,expires_ms:exp,active};
-if(active&&(!x.active||isExp(x)))patch.republished_ms=Date.now();else if(x.republished_ms)patch.republished_ms=x.republished_ms;
+const changed=patch.title!==(x.title||"").trim()||patch.body!==(x.body||"").trim()||patch.level!==(x.level||"info")||exp!==(x.expires_ms||null);
+if(active&&(!x.active||isExp(x)||changed))patch.republished_ms=Date.now();else if(x.republished_ms)patch.republished_ms=x.republished_ms;
 const full={...patch,created_ms:x.created_ms||Date.now(),created_at:x.created_at||firebase.firestore.FieldValue.serverTimestamp()};
 const ok=await run(async()=>{const b=t().batch();
 if(edit.mode==="all"){if(g.all)b.update(col("announcements").doc(x.id),patch);else{b.set(col("announcements").doc(),full);g.docs.forEach(d=>b.delete(col("user_notices").doc(d.id)))}}
