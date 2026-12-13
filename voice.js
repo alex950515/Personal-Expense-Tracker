@@ -517,7 +517,7 @@
       style: { position: 'fixed', left: '16px', right: '16px', bottom: '130px', zIndex: 45, pointerEvents: 'none', margin: '0 auto', maxWidth: '360px', padding: '18px', borderRadius: '20px', textAlign: 'center', color: '#fff', background: 'rgba(40,32,24,.93)', boxShadow: '0 10px 30px rgba(0,0,0,.3)' } },
       h('div', { style: { fontSize: '34px' } }, '🎤'),
       h('div', { style: { fontSize: '17px', fontWeight: 700 } }, saving ? '記帳中…' : '錄音中…放開就記帳'),
-      h('div', { style: { fontSize: '13px', opacity: .8, marginTop: '6px' } }, '例如：「早餐蛋餅30元」')), document.body);
+      h('div', { style: { fontSize: '13px', opacity: .8, marginTop: '6px' } }, '例如：「早餐原味蛋餅30(元)，備註晨間廚房」')), document.body);
     return h(R.Fragment, null, button, overlay);
   }
 
