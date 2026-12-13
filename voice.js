@@ -325,21 +325,11 @@
     ctx.toast(done); ctx.close();
   }
 
-  function VoiceEntry(props) {
-    var R = root.React, h = R.createElement;
+  function useHold(R, latest, tapHint) {
     var onS = R.useState(false), listening = onS[0];
     var busyS = R.useState(false), busy = busyS[0];
     var phaseS = R.useState(''), phase = phaseS[0]; // 'saving' 放開後收尾中
-    var sess = R.useRef(null), latest = R.useRef(props), row = R.useRef(null);
-    var modeS = R.useState(function () { try { return root.localStorage.getItem('wt_entry_mode') === 'voice'; } catch (e) { return false; } });
-    var voice = modeS[0], topS = R.useState(0);
-    R.useLayoutEffect(function () { if (row.current) topS[1](row.current.parentNode.offsetTop + row.current.parentNode.offsetHeight + 8); }, [voice]);
-    function choose(next) {
-      if (!next && sess.current) stop();
-      modeS[1](next);
-      try { root.localStorage.setItem('wt_entry_mode', next ? 'voice' : 'manual'); } catch (e) {}
-    }
-    latest.current = props;
+    var sess = R.useRef(null);
 
     function stop() {
       var x = sess.current;
@@ -427,9 +417,27 @@
       var x = sess.current;
       if (!x || x.stopping) return;
       // 只點一下、還沒說話
-      if (Date.now() - x.since < TAP && !x.heard && !x.current) { fail('請按住麥克風說話，放開就記帳'); return; }
+      if (Date.now() - x.since < TAP && !x.heard && !x.current) { fail(tapHint); return; }
       wrapUp();
     }
+    return { listening: listening, busy: busy, phase: phase, press: press, release: release, stop: stop };
+  }
+
+  function VoiceEntry(props) {
+    var R = root.React, h = R.createElement;
+    var latest = R.useRef(props), row = R.useRef(null);
+    var hold = useHold(R, latest, '請按住麥克風說話，放開就記帳');
+    var listening = hold.listening, busy = hold.busy, phase = hold.phase, press = hold.press, release = hold.release, stop = hold.stop;
+    var modeS = R.useState(function () { try { return root.localStorage.getItem('wt_entry_mode') === 'voice'; } catch (e) { return false; } });
+    var voice = modeS[0], topS = R.useState(0);
+    R.useLayoutEffect(function () { if (row.current) topS[1](row.current.parentNode.offsetTop + row.current.parentNode.offsetHeight + 8); }, [voice]);
+    function choose(next) {
+      if (!next) stop();
+      modeS[1](next);
+      try { root.localStorage.setItem('wt_entry_mode', next ? 'voice' : 'manual'); } catch (e) {}
+    }
+    latest.current = props;
+
     function isKey(e) { return e.key === ' ' || e.key === 'Enter'; }
     var dark = document.documentElement.classList.contains('dark');
     var line = dark ? '#404040' : '#E6DDD3', fg = dark ? '#F5F5F5' : '#3D3126', soft = dark ? '#A3A3A3' : '#8A7560';
@@ -461,7 +469,57 @@
     return h(R.Fragment, null, switcher, panel);
   }
 
+  // 首頁「+ 記帳」：點一下照舊開記帳視窗；長按直接語音記帳，放開就記帳
+  var LONG = 450, SLOP = 12;
+  function VoiceHoldButton(props) {
+    var R = root.React, h = R.createElement;
+    var latest = R.useRef(props);
+    latest.current = props;
+    var hold = useHold(R, latest, '請按住按鈕說話，放開就記帳');
+    var wait = R.useRef(null), held = R.useRef(false), from = R.useRef(null);
+    function cancelWait() { clearTimeout(wait.current); wait.current = null; }
+    function up() { cancelWait(); if (held.current) hold.release(); }
+    R.useEffect(function () { return cancelWait; }, []);
+    // 長按途中切走 App：放棄這次錄音，不記帳
+    R.useEffect(function () {
+      function hidden() { if (document.visibilityState === 'hidden') { cancelWait(); hold.stop(); } }
+      document.addEventListener('visibilitychange', hidden);
+      return function () { document.removeEventListener('visibilitychange', hidden); };
+    }, []);
+    var button = h('button', {
+      type: 'button', className: props.className, title: '記帳', 'aria-label': '記帳',
+      onPointerDown: function (e) {
+        held.current = false;
+        if (e.button || !latest.current.enabled || hold.busy) return;
+        from.current = { x: e.clientX, y: e.clientY };
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+        cancelWait();
+        wait.current = setTimeout(function () {
+          wait.current = null;
+          held.current = true;
+          if (root.navigator.vibrate) root.navigator.vibrate(30);
+          hold.press();
+        }, LONG);
+      },
+      onPointerMove: function (e) {
+        if (wait.current && Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) > SLOP) cancelWait();
+      },
+      onPointerUp: up, onPointerCancel: up,
+      onClick: function () { if (held.current) { held.current = false; return; } latest.current.onTap(); },
+      onContextMenu: function (e) { e.preventDefault(); },
+      style: { touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }
+    }, '+ 記帳');
+    var saving = hold.busy || hold.phase === 'saving';
+    var overlay = (hold.listening || saving) && root.ReactDOM.createPortal(h('div', { 'data-testid': 'voice-hold', role: 'status',
+      style: { position: 'fixed', left: '16px', right: '16px', bottom: '130px', zIndex: 45, pointerEvents: 'none', margin: '0 auto', maxWidth: '360px', padding: '18px', borderRadius: '20px', textAlign: 'center', color: '#fff', background: 'rgba(40,32,24,.93)', boxShadow: '0 10px 30px rgba(0,0,0,.3)' } },
+      h('div', { style: { fontSize: '34px' } }, '🎤'),
+      h('div', { style: { fontSize: '17px', fontWeight: 700 } }, saving ? '記帳中…' : '錄音中…放開就記帳'),
+      h('div', { style: { fontSize: '13px', opacity: .8, marginTop: '6px' } }, '例如：「早餐蛋餅30元」')), document.body);
+    return h(R.Fragment, null, button, overlay);
+  }
+
   root.__parseVoice = parse;
+  root.__VoiceHoldButton = VoiceHoldButton;
   root.__VoiceEntry = VoiceEntry;
   root.__voiceSave = save;
 })(typeof window !== 'undefined' ? window : this);
