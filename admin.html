@@ -90,6 +90,7 @@ async function saveEdit(){const{g}=edit,x=g.head;if(!edit.title.trim()){s("請�
 let exp=x.expires_ms||null;if(edit.date!==__dateStr(x.expires_ms)){exp=edit.date?__endOfDay(edit.date):null;if(exp&&exp<Date.now()){s("到期日不能早於今天");return}}
 const active=isExp(x)&&!(exp&&exp<Date.now())?true:!!x.active;
 const patch={title:edit.title.trim(),body:edit.body.trim(),level:edit.level,expires_ms:exp,active};
+if(active&&(!x.active||isExp(x)))patch.republished_ms=Date.now();else if(x.republished_ms)patch.republished_ms=x.republished_ms;
 const full={...patch,created_ms:x.created_ms||Date.now(),created_at:x.created_at||firebase.firestore.FieldValue.serverTimestamp()};
 const ok=await run(async()=>{const b=t().batch();
 if(edit.mode==="all"){if(g.all)b.update(col("announcements").doc(x.id),patch);else{b.set(col("announcements").doc(),full);g.docs.forEach(d=>b.delete(col("user_notices").doc(d.id)))}}
@@ -97,7 +98,7 @@ else{const group=g.all?col("user_notices").doc().id:(x.group||x.id);if(g.all){b.
 have.forEach(d=>{if(edit.sel.includes(d.uid))b.update(col("user_notices").doc(d.id),{...patch,group});else b.delete(col("user_notices").doc(d.id))});
 edit.sel.filter(uid=>!have.some(d=>d.uid===uid)).forEach(uid=>b.set(col("user_notices").doc(),notice(uid,full,group)))}
 await b.commit()},"已更新公告");if(ok)setEdit(null)}
-async function toggle(g){const on=!g.head.active;await run(async()=>{const b=t().batch();g.docs.forEach(d=>b.update(col(g.all?"announcements":"user_notices").doc(d.id),{active:on}));await b.commit()},on?"已上架":"已下架")}
+async function toggle(g){const on=!g.head.active;await run(async()=>{const b=t().batch();g.docs.forEach(d=>b.update(col(g.all?"announcements":"user_notices").doc(d.id),on?{active:on,republished_ms:Date.now()}:{active:on}));await b.commit()},on?"已上架":"已下架")}
 async function remove(g){if(await c({title:"刪除公告",message:`確定刪除「${g.head.title}」嗎？`,danger:true,confirmText:"刪除"}))await run(async()=>{const b=t().batch();g.docs.forEach(d=>b.delete(col(g.all?"announcements":"user_notices").doc(d.id)));await b.commit()},"已刪除")}
 const order=x=>typeof x.sort_order=="number"?x.sort_order:-(x.created_ms||0);
 const live=g=>!!g.head.active&&!isExp(g.head),liveFirst=(a,b)=>live(b)-live(a);
