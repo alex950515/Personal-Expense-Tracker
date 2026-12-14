@@ -1,0 +1,318 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // 維護模式：config/maintenance 的 on 為 true 時，只放行開發管理者與 allow 名單
+    function maintenancePath() {
+      return /databases/$(database)/documents/config/maintenance;
+    }
+    function passesMaintenance() {
+      return isFounder(request.auth.uid)
+        || !exists(maintenancePath())
+        || get(maintenancePath()).data.get('on', false) != true
+        || request.auth.uid in get(maintenancePath()).data.get('allow', []);
+    }
+
+    // 已登入、未被停用／註銷，且目前不受維護模式限制
+    function isActive() {
+      return isSignedIn()
+        && !exists(/databases/$(database)/documents/blocked/$(request.auth.uid))
+        && passesMaintenance();
+    }
+
+    // ★新增：管理員（admins/{uid} 文件存在才算）
+    function isAdmin() {
+      return isActive() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // ★開發管理者的 UID：其他管理員不能對他做任何限制動作（停用、註銷、移除管理員）
+    function isFounder(uid) {
+      return uid == 'kGFImwBWnwd0hZ9IFQuTSYMh1H23';
+    }
+
+    // ★開發管理者專屬操作（註銷帳號、指派/移除管理員）：登入者本人必須是開發管理者
+    function iAmFounder() {
+      return isSignedIn() && isFounder(request.auth.uid);
+    }
+
+    function getLedger(ledgerId) {
+      return get(/databases/$(database)/documents/ledgers/$(ledgerId)).data;
+    }
+
+    function isLedgerMember(ledgerId) {
+      let ledger = getLedger(ledgerId);
+      return isActive() && (
+        request.auth.uid in ledger.memberIds &&
+        (ledger.is_archived == false || ledger.owner_id == request.auth.uid)
+      );
+    }
+
+    function isLedgerOwner(ledgerId) {
+      let ledger = getLedger(ledgerId);
+      return isActive() && ledger.owner_id == request.auth.uid;
+    }
+
+    // ★新增：兌換方案共用檢查
+    function codePath(code) {
+      return /databases/$(database)/documents/redeemCodes/$(code);
+    }
+    function redeemBase() {
+      let d = request.resource.data;
+      return isActive()
+        && d.keys().hasOnly(['plan', 'until', 'source', 'code', 'updated_at'])
+        && d.plan == 'plus'
+        && d.source == 'code'
+        && d.code is string
+        && exists(codePath(d.code))
+        && request.auth.uid in getAfter(codePath(d.code)).data.usedBy
+        && !(request.auth.uid in get(codePath(d.code)).data.usedBy);
+    }
+
+    // 目前登入者的 email（小寫；邀請文件的 invitee_email 一律存小寫）
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function invitationPath(id) {
+      return /databases/$(database)/documents/ledger_invitations/$(id);
+    }
+
+    // 擁有者：可改帳本設定與移除成員；不可轉移擁有者、不可自行塞入新成員、不可把自己移出
+    function isOwnerEdit() {
+      return resource.data.owner_id == request.auth.uid
+        && request.resource.data.owner_id == resource.data.owner_id
+        && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+        && request.auth.uid in request.resource.data.memberIds;
+    }
+
+    // 受邀者加入：必須持有給自己的待處理邀請，並在同一筆交易中把邀請標為 accepted
+    function isJoinByInvite(ledgerId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let uid = request.auth.uid;
+      return before.type == 'couple'
+        && before.is_archived == false
+        && !(uid in before.memberIds)
+        && after.diff(before).affectedKeys().hasOnly(['memberIds', 'members', 'join_invite'])
+        && after.memberIds == before.memberIds.concat([uid])
+        && after.memberIds.size() <= 5
+        && after.members.diff(before.members).affectedKeys().hasOnly([uid])
+        && after.members[uid].keys().hasOnly(['role', 'email', 'nickname'])
+        && after.members[uid].role == 'member'
+        && request.auth.token.email_verified == true
+        && get(invitationPath(after.join_invite)).data.ledger_id == ledgerId
+        && get(invitationPath(after.join_invite)).data.inviter_id == before.owner_id
+        && get(invitationPath(after.join_invite)).data.invitee_email == myEmail()
+        && get(invitationPath(after.join_invite)).data.status == 'pending'
+        && getAfter(invitationPath(after.join_invite)).data.status == 'accepted';
+    }
+
+    // 一般成員：只能改自己在 members 裡的暱稱
+    function isOwnNicknameEdit() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let uid = request.auth.uid;
+      return before.is_archived == false
+        && uid in before.memberIds
+        && after.diff(before).affectedKeys().hasOnly(['members'])
+        && after.members.diff(before.members).affectedKeys().hasOnly([uid])
+        && after.members[uid].diff(before.members[uid]).affectedKeys().hasOnly(['nickname'])
+        && after.members[uid].nickname is string;
+    }
+
+    // 更新子資料時不可把它搬到別的帳本
+    function keepsLedger() {
+      return request.resource.data.ledger_id == resource.data.ledger_id;
+    }
+
+    // ★管理員可刪除「非開發管理者的個人帳本」底下的資料（供後台「註銷帳號」使用）
+    function adminMayWipe(ledgerId) {
+      return iAmFounder()
+        && getLedger(ledgerId).type == 'personal'
+        && !isFounder(getLedger(ledgerId).owner_id);
+    }
+
+    // 1. 使用者個人資料 (Profiles)：只有本人與管理員可讀；只有開發管理者可刪除（註銷用）
+    match /profiles/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      // 只允許 App 實際會寫的欄位，避免使用者自行塞入其他資料
+      allow create: if isSignedIn() && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'nickname', 'created_at']);
+      allow update: if isSignedIn() && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['nickname', 'last_active', 'app_version']);
+      allow delete: if iAmFounder() && !isFounder(userId);
+    }
+
+    // 2. 帳本主表 (Ledgers)：只有成員、擁有者與管理員可讀
+    match /ledgers/{ledgerId} {
+      allow read: if isActive() && (
+        request.auth.uid in resource.data.memberIds ||
+        resource.data.owner_id == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isActive() &&
+        request.resource.data.owner_id == request.auth.uid &&
+        request.resource.data.memberIds == [request.auth.uid];
+      allow update: if isActive() && (
+        isOwnerEdit() || isJoinByInvite(ledgerId) || isOwnNicknameEdit()
+      );
+      allow delete: if isActive() && (
+        resource.data.owner_id == request.auth.uid ||
+        (iAmFounder() && resource.data.type == 'personal' && !isFounder(resource.data.owner_id))
+      );
+    }
+
+    // 3. 收支交易紀錄 (Transactions)
+    match /transactions/{txId} {
+      allow read: if isAdmin() || isLedgerMember(resource.data.ledger_id);   // ★後台計算筆數用
+      allow delete: if isLedgerMember(resource.data.ledger_id) || adminMayWipe(resource.data.ledger_id);
+      allow create: if isLedgerMember(request.resource.data.ledger_id) &&
+        request.resource.data.payer_id == request.auth.uid;
+      allow update: if isLedgerMember(resource.data.ledger_id) && keepsLedger() &&
+        request.resource.data.payer_id == resource.data.payer_id;
+    }
+
+    // 4. 分類、付款方式、預算
+    match /categories/{catId} {
+      allow read: if isAdmin() || isLedgerMember(resource.data.ledger_id);
+      allow delete: if isLedgerMember(resource.data.ledger_id) || adminMayWipe(resource.data.ledger_id);
+      allow update: if isLedgerMember(resource.data.ledger_id) && keepsLedger();
+      allow create: if isLedgerMember(request.resource.data.ledger_id);
+    }
+    match /payment_methods/{pmId} {
+      allow read: if isAdmin() || isLedgerMember(resource.data.ledger_id);
+      allow delete: if isLedgerMember(resource.data.ledger_id) || adminMayWipe(resource.data.ledger_id);
+      allow update: if isLedgerMember(resource.data.ledger_id) && keepsLedger();
+      allow create: if isLedgerMember(request.resource.data.ledger_id);
+    }
+    match /budgets/{budgetId} {
+      allow read: if isAdmin() || isLedgerMember(resource.data.ledger_id);
+      allow delete: if isLedgerMember(resource.data.ledger_id) || adminMayWipe(resource.data.ledger_id);
+      allow update: if isLedgerMember(resource.data.ledger_id) && keepsLedger();
+      allow create: if isLedgerMember(request.resource.data.ledger_id);
+    }
+
+    // 5. 共同帳本電子郵件邀請 (Invitations)
+    match /ledger_invitations/{invId} {
+      allow read: if isActive() && (
+        resource.data.inviter_id == request.auth.uid ||
+        resource.data.invitee_email == request.auth.token.email
+      );
+      allow create: if isActive() &&
+        request.resource.data.inviter_id == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        isLedgerOwner(request.resource.data.ledger_id);
+      // 只有受邀者能回應，而且只能把 pending 改成 accepted / declined，不能改邀請內容
+      allow update: if isActive() &&
+        resource.data.invitee_email == myEmail() &&
+        resource.data.status == 'pending' &&
+        request.resource.data.status in ['accepted', 'declined'] &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'responded_at']);
+      allow delete: if isActive() && resource.data.inviter_id == request.auth.uid;
+    }
+
+    // ================= ★以下為後台新增 =================
+
+    // 6. 管理員名單：本人可讀自己的；管理員可列出全部；只有開發管理者可指派/移除管理員
+    //    第一位管理員仍需在 Console 手動建立（Firestore → admins → 文件 ID 填該帳號的 UID）
+    match /admins/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if iAmFounder()
+        && request.resource.data.keys().hasOnly(['email', 'granted_by', 'granted_at'])
+        && request.resource.data.granted_by == request.auth.uid;
+      // 開發管理者（kGFImwBWnwd0hZ9IFQuTSYMh1H23）任何人都不能從用戶端移除
+      allow delete: if iAmFounder() && !isFounder(uid);
+      allow update: if false;
+    }
+
+    // 7. 方案
+    match /plans/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+      // 使用者兌換（需與兌換碼更新在同一個批次）
+      allow create: if request.auth.uid == uid && redeemBase()
+        && request.resource.data.until.toMillis()
+           <= request.time.toMillis()
+              + get(codePath(request.resource.data.code)).data.days * 86400000 + 3600000;
+      allow update: if request.auth.uid == uid && redeemBase()
+        && resource.data.get('lifetime', false) != true
+        && request.resource.data.until.toMillis()
+           <= (resource.data.get('until', request.time).toMillis() > request.time.toMillis()
+                 ? resource.data.get('until', request.time).toMillis()
+                 : request.time.toMillis())
+              + get(codePath(request.resource.data.code)).data.days * 86400000 + 3600000;
+    }
+
+    // 8. 兌換碼：登入者只能用碼查單筆；管理員可全部操作
+    match /redeemCodes/{code} {
+      allow get: if isActive();
+      allow list, create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isActive()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy'])
+        && resource.data.active == true
+        && (resource.data.expires_ms == null || resource.data.expires_ms > request.time.toMillis())
+        && resource.data.used < resource.data.maxUses
+        && request.resource.data.used == resource.data.used + 1
+        && !(request.auth.uid in resource.data.usedBy)
+        && request.resource.data.usedBy == resource.data.usedBy.concat([request.auth.uid])
+      );
+    }
+
+    // 9. 公告：所有人（含未登入）可讀；管理員可寫
+    match /announcements/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 10. 意見回饋：登入者可新增並讀取「自己的」（含管理員回覆）；管理員可讀/改/刪
+    match /feedback/{id} {
+      // 停用中的帳號也要能申訴，所以這裡用 isSignedIn
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'nickname', 'message',
+             'status', 'app_version', 'ua', 'created_ms', 'created_at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'new'
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 500
+        && request.resource.data.get('email', '').size() <= 320
+        && request.resource.data.get('nickname', '').size() <= 200
+        && request.resource.data.get('ua', '').size() <= 200;
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // 11. 停用名單：本人可讀自己的；管理員可讀寫，但不能對開發管理者停用
+    match /blocked/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      // 一般管理員只能寫入單純的停用；帶 deleted（註銷）標記的寫入只有開發管理者可做
+      allow create: if isAdmin() && !isFounder(uid)
+        && (iAmFounder() || request.resource.data.get('deleted', false) != true);
+      // 已註銷的紀錄，一般管理員不能覆寫
+      allow update: if isAdmin() && !isFounder(uid)
+        && (iAmFounder() || (resource.data.get('deleted', false) != true
+                             && request.resource.data.get('deleted', false) != true));
+      allow delete: if isAdmin() && !isFounder(uid)
+        && (iAmFounder() || resource.data.get('deleted', false) != true);
+    }
+
+    // 維護模式開關：所有人可讀（App 要顯示維護畫面）；只有開發管理者可寫
+    match /config/maintenance {
+      allow read: if true;
+      allow write: if iAmFounder();
+    }
+
+    // 12. 指定對象的通知：該使用者本人與管理員可讀；只有管理員可寫
+    match /user_notices/{id} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+  }
+}

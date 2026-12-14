@@ -2270,16 +2270,9 @@ button:disabled {
             ...T,
           }),
         p === "users" &&
-          React.createElement(
-            React.Fragment,
-            null,
-            React.createElement(je, {
-              ...T,
-            }),
-            React.createElement(CancelledList, {
-              ...T,
-            }),
-          ),
+          React.createElement(je, {
+            ...T,
+          }),
         p === "ann" &&
           React.createElement(Se, {
             ...T,
@@ -2599,7 +2592,7 @@ button:disabled {
     );
   }
   /* 已註銷名單：註銷後個人資料已刪除，不會出現在使用者列表，只能從 blocked 紀錄列出 */
-  function CancelledList({ blocked = {}, showToast, ask, reload, db }) {
+  function CancelledList({ blocked = {}, query = "", showToast, ask, reload, db }) {
     const h = React.createElement;
     const [busy, setBusy] = r(false);
     const me = firebase.auth().currentUser;
@@ -2608,6 +2601,7 @@ button:disabled {
     }
     const list = Object.values(blocked)
       .filter((x) => x.deleted === true)
+      .filter((x) => !query || `${x.email || ""} ${x.id}`.toLowerCase().includes(query))
       .sort((a, b) => $(b.at) - $(a.at));
     async function restore(x) {
       const ok = await ask({
@@ -2630,10 +2624,10 @@ button:disabled {
       }
     }
     return h(
-      J,
-      { title: `已註銷名單（${list.length}）`, className: "mt-4" },
+      "div",
+      null,
       list.length === 0
-        ? h("p", { className: "text-sm text-latte-400" }, "目前沒有已註銷的帳號")
+        ? h("p", { className: "text-sm text-latte-400 py-2" }, "沒有符合的已註銷帳號")
         : list.map((x) =>
             h(
               "div",
@@ -2658,7 +2652,8 @@ button:disabled {
           ),
     );
   }
-  function je({ profiles: e, plans: t, blocked: s, admins: __ad = {}, setOpenUid: c, stats: w }) {
+  function je({ profiles: e, plans: t, blocked: s, admins: __ad = {}, setOpenUid: c, stats: w, showToast, ask, reload, db }) {
+    const isFounderMe = firebase.auth().currentUser?.uid === "kGFImwBWnwd0hZ9IFQuTSYMh1H23";
     const [h, d] = r("");
     const [v, b] = r("all");
     const [y, k] = r("created");
@@ -2705,20 +2700,16 @@ button:disabled {
           value: v,
           onChange: b,
           options: [
-            {
-              value: "all",
-              label: "\u5168\u90E8",
-            },
-            {
-              value: "blocked",
-              label: "\u5DF2\u505C\u7528",
-            },
-            {
-              value: "admin",
-              label: "\u7BA1\u7406\u54E1",
-            },
+            { value: "all", label: "全部" },
+            { value: "admin", label: "管理員" },
+            { value: "blocked", label: "已停用" },
+            ...(isFounderMe ? [{ value: "cancelled", label: "已註銷" }] : []),
           ],
         }),
+        v !== "cancelled" &&
+          React.createElement(
+            React.Fragment,
+            null,
         React.createElement(ae, {
           value: y,
           onChange: k,
@@ -2743,8 +2734,18 @@ button:disabled {
           e.length,
           " \u4F4D",
         ),
+          ),
       ),
-      React.createElement(
+      v === "cancelled"
+        ? React.createElement(CancelledList, {
+            blocked: s,
+            query: h.trim().toLowerCase(),
+            showToast,
+            ask,
+            reload,
+            db,
+          })
+        : React.createElement(
         "div",
         {
           className: "overflow-x-auto",
@@ -2851,7 +2852,7 @@ button:disabled {
                           },
                         },
                         x.id === "kGFImwBWnwd0hZ9IFQuTSYMh1H23"
-                          ? "\u5275\u59CB\u7BA1\u7406\u54E1"
+                          ? "開發管理者"
                           : "\u7BA1\u7406\u54E1",
                       )
                     : React.createElement(
@@ -2938,7 +2939,7 @@ button:disabled {
     async function P() {
       const o = !!h[e];
       if (e === "kGFImwBWnwd0hZ9IFQuTSYMh1H23") {
-        v("\u5275\u59CB\u7BA1\u7406\u54E1\u4E0D\u53EF\u88AB\u505C\u7528");
+        v("開發管理者\u4E0D\u53EF\u88AB\u505C\u7528");
         return;
       }
       if (
@@ -2979,11 +2980,11 @@ button:disabled {
         !firebase.auth().currentUser ||
         firebase.auth().currentUser.uid !== "kGFImwBWnwd0hZ9IFQuTSYMh1H23"
       ) {
-        v("\u53EA\u6709\u5275\u59CB\u7BA1\u7406\u54E1\u53EF\u4EE5\u8A3B\u92B7\u5E33\u865F");
+        v("\u53EA\u6709開發管理者\u53EF\u4EE5\u8A3B\u92B7\u5E33\u865F");
         return;
       }
       if (e === "kGFImwBWnwd0hZ9IFQuTSYMh1H23") {
-        v("\u5275\u59CB\u7BA1\u7406\u54E1\u7121\u6CD5\u88AB\u8A3B\u92B7");
+        v("開發管理者\u7121\u6CD5\u88AB\u8A3B\u92B7");
         return;
       }
       if (__ad[e]) {
@@ -3063,12 +3064,12 @@ button:disabled {
       }
       if (me.uid !== "kGFImwBWnwd0hZ9IFQuTSYMh1H23") {
         v(
-          "\u53EA\u6709\u5275\u59CB\u7BA1\u7406\u54E1\u53EF\u4EE5\u6307\u6D3E\u6216\u79FB\u9664\u7BA1\u7406\u54E1",
+          "\u53EA\u6709開發管理者\u53EF\u4EE5\u6307\u6D3E\u6216\u79FB\u9664\u7BA1\u7406\u54E1",
         );
         return;
       }
       if (isA && e === "kGFImwBWnwd0hZ9IFQuTSYMh1H23") {
-        v("\u5275\u59CB\u7BA1\u7406\u54E1\u7121\u6CD5\u88AB\u79FB\u9664");
+        v("開發管理者\u7121\u6CD5\u88AB\u79FB\u9664");
         return;
       }
       if (isA && me.uid === e) {
@@ -3304,7 +3305,7 @@ button:disabled {
                     },
                   },
                   e === "kGFImwBWnwd0hZ9IFQuTSYMh1H23"
-                    ? "\u5275\u59CB\u7BA1\u7406\u54E1"
+                    ? "開發管理者"
                     : "\u7BA1\u7406\u54E1",
                 )
               : React.createElement(
@@ -3381,7 +3382,7 @@ button:disabled {
                 className: "text-xs text-latte-600",
               },
               e === "kGFImwBWnwd0hZ9IFQuTSYMh1H23"
-                ? "\u5275\u59CB\u7BA1\u7406\u54E1\u4E0D\u53EF\u88AB\u505C\u7528\u6216\u8A3B\u92B7"
+                ? "開發管理者\u4E0D\u53EF\u88AB\u505C\u7528\u6216\u8A3B\u92B7"
                 : "\u6C38\u4E45\u522A\u9664\u500B\u4EBA\u8CC7\u6599\u4E26\u505C\u7528\u5E33\u865F",
             ),
             React.createElement(
