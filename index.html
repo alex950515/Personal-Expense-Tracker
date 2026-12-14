@@ -10431,17 +10431,13 @@ window.addEventListener("error", function (event) {
         React.createElement(
           "div",
           {
-            style: {
-              background: "rgba(225,29,72,.06)",
-              border: "1px solid rgba(225,29,72,.25)",
-            },
-            className: `${m ? "hidden md:block" : ""} p-5 rounded-2xl space-y-3`,
+            className: `${m ? "hidden md:block" : ""} p-3 rounded-2xl space-y-2 bg-white dark:bg-neutral-800 border border-latte-200 dark:border-neutral-700`,
             "data-testid": "declined-notice",
           },
           React.createElement(
             "h3",
             {
-              className: "font-bold text-base",
+              className: "font-bold text-sm",
             },
             "\u9080\u8ACB\u901A\u77E5",
           ),
@@ -10450,13 +10446,23 @@ window.addEventListener("error", function (event) {
               "div",
               {
                 key: e.id,
-                className:
-                  "flex flex-wrap items-center justify-between gap-3 bg-white/60 dark:bg-neutral-800/60 p-3 rounded-xl border border-latte-200/70 dark:border-neutral-700",
+                "data-testid": e.status === "accepted" ? "invite-accepted" : "invite-declined",
+                className: "flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl",
+                style:
+                  e.status === "accepted"
+                    ? {
+                        background: "rgba(52,160,100,.15)",
+                        border: "1px solid rgba(47,143,91,.6)",
+                      }
+                    : {
+                        background: "rgba(220,84,78,.14)",
+                        border: "1px solid rgba(204,79,75,.6)",
+                      },
               },
               React.createElement(
                 "span",
                 {
-                  className: "text-xs sm:text-sm min-w-0 break-all",
+                  className: "text-xs min-w-0 break-all",
                 },
                 React.createElement("strong", null, e.invitee_email),
                 e.status === "accepted"
@@ -10492,12 +10498,12 @@ window.addEventListener("error", function (event) {
         React.createElement(
           "div",
           {
-            className: `${m ? "hidden md:block" : ""} p-5 rounded-2xl bg-amber-50 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-700 space-y-3`,
+            className: `${m ? "hidden md:block" : ""} p-3 rounded-2xl bg-amber-50 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-700 space-y-2`,
           },
           React.createElement(
             "h3",
             {
-              className: "font-bold text-base",
+              className: "font-bold text-sm",
             },
             "\u6536\u5230\u5171\u540C\u5E33\u672C\u9080\u8ACB",
           ),
@@ -10507,12 +10513,12 @@ window.addEventListener("error", function (event) {
               {
                 key: e.id,
                 className:
-                  "flex flex-wrap items-center justify-between gap-3 bg-white/60 dark:bg-neutral-800/60 p-3 rounded-xl border border-amber-200/70 dark:border-amber-800/50",
+                  "flex flex-wrap items-center justify-between gap-2 bg-white/60 dark:bg-neutral-800/60 px-3 py-2 rounded-xl border border-amber-200/70 dark:border-amber-800/50",
               },
               React.createElement(
                 "span",
                 {
-                  className: "text-xs sm:text-sm",
+                  className: "text-xs",
                 },
                 React.createElement("strong", null, e.inviter_nickname),
                 " \u9080\u8ACB\u60A8\u52A0\u5165\u300C",
